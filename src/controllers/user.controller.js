@@ -104,10 +104,10 @@ exports.updateProfile = async (req, res) => {
             return str.replace(/[٠-٩]/g, w => arabicNumbers.indexOf(w));
         };
 
-        user.full_name = full_name;
-        user.email = email || null;
-        user.phone = toEnglishNumbers(phone);
-        user.whatsapp_phone = toEnglishNumbers(whatsapp_phone);
+        user.full_name = full_name ? full_name.trim() : full_name;
+        user.email = email ? email.trim().toLowerCase() : null;
+        user.phone = toEnglishNumbers((phone || '').trim());
+        user.whatsapp_phone = toEnglishNumbers((whatsapp_phone || '').trim());
         user.governorate_id = governorate_id;
         user.city = city;
         user.qualification = qualification;

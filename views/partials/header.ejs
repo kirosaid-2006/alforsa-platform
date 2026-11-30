@@ -1,4 +1,76 @@
-<header style="background: #0e3a47; border-bottom: 2px solid #061d24; position: sticky; top: 0; z-index: 1000; box-shadow: 0 4px 20px rgba(0,0,0,0.15);">
+<% const currentPath = typeof path !== 'undefined' ? path : ''; %>
+<style>
+    .f-header-nav a.f-nav-item {
+        color: rgba(255, 255, 255, 0.9);
+        font-weight: 700;
+        padding: 0.45rem 0.95rem;
+        border-radius: 10px;
+        text-decoration: none;
+        border: 1px solid transparent;
+        transition: all 0.18s ease;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+    .f-header-nav a.f-nav-item:hover {
+        color: #fbbf24;
+        background: rgba(255, 255, 255, 0.1);
+    }
+    .f-header-nav a.f-nav-item.active,
+    .f-header-nav a.f-nav-item:active {
+        color: #fbbf24 !important;
+        background: rgba(245, 158, 11, 0.22) !important;
+        border-color: rgba(251, 191, 36, 0.65) !important;
+        box-shadow: 0 2px 12px rgba(245, 158, 11, 0.25);
+    }
+    .f-header-nav a.f-nav-cta {
+        color: #ffffff !important;
+        font-weight: 800;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: #ea580c;
+        padding: 0.45rem 1.1rem;
+        border-radius: 9999px;
+        text-decoration: none;
+        box-shadow: 0 4px 12px rgba(234, 88, 12, 0.3);
+        transition: all 0.18s ease;
+        border: 2px solid transparent;
+    }
+    .f-header-nav a.f-nav-cta:hover {
+        background: #c2410c;
+        transform: translateY(-1px);
+    }
+    .f-header-nav a.f-nav-cta.active,
+    .f-header-nav a.f-nav-cta:active {
+        background: #f59e0b !important;
+        color: #0e3a47 !important;
+        border-color: #ffffff !important;
+        box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.45);
+    }
+    .f-header-nav a.f-nav-btn {
+        background: rgba(255, 255, 255, 0.15);
+        color: #ffffff !important;
+        border: 1px solid rgba(255, 255, 255, 0.3);
+        padding: 0.4rem 1rem;
+        border-radius: 8px;
+        font-weight: 700;
+        text-decoration: none;
+        transition: all 0.18s ease;
+    }
+    .f-header-nav a.f-nav-btn:hover {
+        background: rgba(255, 255, 255, 0.25);
+    }
+    .f-header-nav a.f-nav-btn.active,
+    .f-header-nav a.f-nav-btn:active {
+        background: #f59e0b !important;
+        color: #0e3a47 !important;
+        border-color: #fbbf24 !important;
+        box-shadow: 0 2px 12px rgba(245, 158, 11, 0.35);
+    }
+</style>
+
+<header class="f-header-nav" style="background: #0e3a47; border-bottom: 2px solid #061d24; position: sticky; top: 0; z-index: 1000; box-shadow: 0 4px 20px rgba(0,0,0,0.15);">
     <!-- Top Decorative Accent Line -->
     <div style="height: 3px; background: linear-gradient(90deg, #ea580c 0%, #f97316 50%, #0284c7 100%);"></div>
 
@@ -10,35 +82,57 @@
         </a>
         
         <!-- Navigation Links -->
-        <nav class="nav-links" style="display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap;">
-            <a href="/" style="color: rgba(255,255,255,0.9); font-weight: 700; transition: color 0.2s;" class="<%= typeof path !== 'undefined' && path === '/' ? 'active' : '' %>">الرئيسية</a>
-            <a href="/jobs" style="color: rgba(255,255,255,0.9); font-weight: 700; transition: color 0.2s;" class="<%= typeof path !== 'undefined' && path === '/jobs' ? 'active' : '' %>">تصفح الوظائف</a>
-            <a href="/jobs/quick-submit" style="color: #ffffff !important; font-weight: 800; display: inline-flex; align-items: center; gap: 6px; background: #ea580c; padding: 0.45rem 1.1rem; border-radius: 9999px; text-decoration: none; box-shadow: 0 4px 12px rgba(234, 88, 12, 0.3); transition: transform 0.2s;">
+        <nav class="nav-links" style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
+            <a href="/" data-nav-link class="f-nav-item <%= currentPath === '/' ? 'active' : '' %>">الرئيسية</a>
+            <a href="/jobs" data-nav-link class="f-nav-item <%= currentPath === '/jobs' ? 'active' : '' %>">تصفح الوظائف</a>
+            <a href="/jobs/quick-submit" data-nav-link class="f-nav-cta <%= currentPath === '/jobs/quick-submit' ? 'active' : '' %>">
                 أعلن عن وظيفة مجاناً
             </a>
-            <a href="/about" style="color: rgba(255,255,255,0.9); font-weight: 700; transition: color 0.2s;">عن المنصة</a>
+            <a href="/about" data-nav-link class="f-nav-item <%= currentPath === '/about' ? 'active' : '' %>">عن المنصة</a>
         </nav>
 
         <!-- Auth Section -->
-        <div class="nav-auth" style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
+        <div class="nav-auth" style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
             <% if (locals.user) { %>
                 <span style="color: rgba(255,255,255,0.9); font-weight: 600;">
                     مرحباً، <%= user.full_name.split(' ')[0] %>
                 </span>
                 
-                <% if (user.Role && user.Role.name === 'admin' || user.Role && user.Role.name === 'super_admin') { %>
-                    <a href="/admin" class="btn" style="background: rgba(255,255,255,0.15); color: white !important; border: 1px solid rgba(255,255,255,0.3); padding: 0.4rem 1rem;">لوحة الإدارة</a>
+                <% if (user.Role && (user.Role.name === 'admin' || user.Role.name === 'super_admin' || user.Role.name === 'moderator')) { %>
+                    <a href="/admin" data-nav-link class="f-nav-btn <%= currentPath.startsWith('/admin') ? 'active' : '' %>">لوحة الإدارة</a>
                 <% } else if (user.Role && user.Role.name === 'employer') { %>
-                    <a href="/employer" class="btn" style="background: rgba(255,255,255,0.15); color: white !important; border: 1px solid rgba(255,255,255,0.3); padding: 0.4rem 1rem;">لوحة الشركة</a>
+                    <a href="/employer" data-nav-link class="f-nav-btn <%= currentPath.startsWith('/employer') ? 'active' : '' %>">لوحة الشركة</a>
                 <% } else { %>
-                    <a href="/user/dashboard" class="btn" style="background: rgba(255,255,255,0.15); color: white !important; border: 1px solid rgba(255,255,255,0.3); padding: 0.4rem 1rem;">حسابي</a>
+                    <a href="/user/dashboard" data-nav-link class="f-nav-btn <%= currentPath.startsWith('/user') ? 'active' : '' %>">حسابي</a>
                 <% } %>
                 
-                <a href="/auth/logout" style="color: #fca5a5; font-weight: 700; text-decoration: none; font-size: 0.9rem;">تسجيل الخروج</a>
+                <a href="/auth/logout" style="color: #fca5a5; font-weight: 700; text-decoration: none; font-size: 0.9rem; padding: 0.35rem 0.65rem;">تسجيل الخروج</a>
             <% } else { %>
-                <a href="/auth/login" style="color: rgba(255,255,255,0.9); font-weight: 700; text-decoration: none;">دخول</a>
-                <a href="/auth/register" class="btn" style="background: #ffffff; color: #0e3a47 !important; font-weight: 800; padding: 0.45rem 1.2rem; border-radius: 8px;">حساب جديد</a>
+                <a href="/auth/login" data-nav-link class="f-nav-item <%= currentPath === '/login' || currentPath === '/auth/login' ? 'active' : '' %>">دخول</a>
+                <a href="/auth/register" data-nav-link class="f-nav-btn <%= currentPath === '/register' || currentPath === '/auth/register' ? 'active' : '' %>" style="<%= (currentPath === '/register' || currentPath === '/auth/register') ? '' : 'background: #ffffff; color: #0e3a47 !important;' %>">حساب جديد</a>
             <% } %>
         </div>
     </div>
 </header>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const navLinks = document.querySelectorAll('.f-header-nav [data-nav-link]');
+    const locPath = window.location.pathname;
+    // Ensure active state matches URL even if controller omitted path
+    if (!document.querySelector('.f-header-nav [data-nav-link].active')) {
+        navLinks.forEach(link => {
+            const href = link.getAttribute('href');
+            if (href === '/' && locPath === '/') link.classList.add('active');
+            else if (href !== '/' && (locPath === href || locPath.startsWith(href + '/'))) link.classList.add('active');
+        });
+    }
+    // Instant color highlight when clicking any navbar button
+    navLinks.forEach(link => {
+        link.addEventListener('click', () => {
+            navLinks.forEach(el => el.classList.remove('active'));
+            link.classList.add('active');
+        });
+    });
+});
+</script>

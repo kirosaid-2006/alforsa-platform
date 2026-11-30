@@ -1,4 +1,4 @@
-const { User, Role, Governorate, Category } = require('../models');
+const { User, Role, Governorate, Category, sequelize } = require('../models');
 const { Op } = require('sequelize');
 
 exports.showRegister = async (req, res) => {
@@ -34,9 +34,11 @@ exports.register = async (req, res) => {
             return str.replace(/[٠-٩]/g, w => arabicNumbers.indexOf(w));
         };
 
-        national_id = toEnglishNumbers(national_id);
-        phone = toEnglishNumbers(phone);
-        whatsapp_phone = toEnglishNumbers(whatsapp_phone);
+        national_id = toEnglishNumbers((national_id || '').trim());
+        phone = toEnglishNumbers((phone || '').trim());
+        whatsapp_phone = toEnglishNumbers((whatsapp_phone || '').trim());
+        email = email ? email.trim().toLowerCase() : null;
+        full_name = full_name ? full_name.trim() : full_name;
 
         // Basic validations
         if (password !== confirm_password) {
@@ -54,17 +56,22 @@ exports.register = async (req, res) => {
             return res.redirect('back');
         }
 
-        // Check if phone or national_id already exists
+        // Check if phone, national_id, or email (case-insensitive) already exists
+        const dupConditions = [{ phone }, { national_id }];
+        if (email) {
+            dupConditions.push(sequelize.where(sequelize.fn('LOWER', sequelize.col('email')), email));
+        }
+
         const existingUser = await User.findOne({
             where: {
-                [Op.or]: [{ phone }, { national_id }, { email: email || 'NONE' }]
+                [Op.or]: dupConditions
             }
         });
 
         if (existingUser) {
             if (existingUser.phone === phone) req.flash('error', 'رقم الهاتف مستخدم بالفعل.');
             else if (existingUser.national_id === national_id) req.flash('error', 'الرقم القومي مستخدم بالفعل.');
-            else if (existingUser.email === email) req.flash('error', 'البريد الإلكتروني مستخدم بالفعل.');
+            else if (email && existingUser.email && existingUser.email.toLowerCase() === email) req.flash('error', 'البريد الإلكتروني مستخدم بالفعل.');
             return res.redirect('back');
         }
 
@@ -129,13 +136,14 @@ exports.login = async (req, res) => {
             return str.replace(/[٠-٩]/g, w => arabicNumbers.indexOf(w));
         };
         
-        login_identifier = toEnglishNumbers(login_identifier);
+        login_identifier = toEnglishNumbers((login_identifier || '').trim());
+        const normalizedIdentifier = login_identifier.toLowerCase();
 
         const user = await User.findOne({
             where: {
                 [Op.or]: [
                     { phone: login_identifier },
-                    { email: login_identifier }
+                    sequelize.where(sequelize.fn('LOWER', sequelize.col('email')), normalizedIdentifier)
                 ]
             },
             include: [{ model: Role }]

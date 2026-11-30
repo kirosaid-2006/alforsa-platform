@@ -1,5 +1,6 @@
 const cron = require('node-cron');
 const https = require('https');
+const { Op } = require('sequelize');
 const { TelegramChannel, Job, Category, Governorate } = require('../models');
 const grokService = require('../services/grok.service');
 const deduplicationService = require('../services/deduplication.service');
@@ -129,6 +130,38 @@ function scrapeTelegramChannel(username) {
     });
 }
 
+function resolveCategoryId(extractedData, rawText, allCategories, defaultCategoryId) {
+    const combinedText = `${extractedData.title || ''} ${extractedData.description || ''} ${extractedData.requirements || ''} ${rawText || ''}`;
+    const normalizedSlug = grokService.normalizeCategorySlug(extractedData.suggested_category_slug, combinedText);
+    const matchedCat = allCategories.find(c => c.slug === normalizedSlug);
+    return matchedCat ? matchedCat.id : defaultCategoryId;
+}
+
+function resolveGovernorateId(extractedData, rawText, allGovernorates, defaultGovernorateId) {
+    if (extractedData.suggested_governorate_slug) {
+        const matchedGov = allGovernorates.find(g => g.slug === extractedData.suggested_governorate_slug);
+        if (matchedGov) return matchedGov.id;
+    }
+
+    if (extractedData.governorate && extractedData.governorate !== 'غير محدد') {
+        const cleanGov = extractedData.governorate.trim().replace(/[أإآ]/g, 'ا');
+        const matchedByName = allGovernorates.find(g => {
+            const gName = g.name.replace(/[أإآ]/g, 'ا');
+            return gName.includes(cleanGov) || cleanGov.includes(gName);
+        });
+        if (matchedByName) return matchedByName.id;
+    }
+
+    const locText = `${extractedData.city || ''} ${extractedData.description || ''} ${rawText || ''}`;
+    const inferred = grokService.detectGovernorateFromText(locText);
+    if (inferred) {
+        const matchedGov = allGovernorates.find(g => g.slug === inferred.suggested_governorate_slug);
+        if (matchedGov) return matchedGov.id;
+    }
+
+    return defaultGovernorateId;
+}
+
 /**
  * Main job execution function
  */
@@ -144,7 +177,7 @@ async function pullJobsFromTelegram(targetUsername = null) {
             cleanUser = cleanUser.split('/')[0].split('?')[0];
 
             const ch = await TelegramChannel.findOne({
-                where: { channel_username: { [require('sequelize').Op.iLike]: `%${cleanUser}%` } }
+                where: { channel_username: { [Op.iLike]: `%${cleanUser}%` } }
             });
             if (ch) {
                 channelsToPull.push(ch);
@@ -174,6 +207,9 @@ async function pullJobsFromTelegram(targetUsername = null) {
         const defaultCategoryId = defaultCategory ? defaultCategory.id : 1;
         const defaultGovernorateId = defaultGov ? defaultGov.id : 1;
 
+        const maxItemsPerChannel = process.env.VERCEL ? 8 : 20;
+        const concurrencyLimit = 4;
+
         let totalAdded = 0;
         const results = [];
 
@@ -184,126 +220,136 @@ async function pullJobsFromTelegram(targetUsername = null) {
                 fetched: 0,
                 added: 0,
                 duplicates: 0,
+                remaining: 0,
                 errors: []
             };
 
-            const items = await scrapeTelegramChannel(channel.channel_username);
-            channelResult.fetched = items.length;
+            const scrapedItems = await scrapeTelegramChannel(channel.channel_username);
+            channelResult.fetched = scrapedItems.length;
 
-            for (const item of items) {
-                const { text, imageUrl, telegram_message_id: msgId } = item;
+            // Process newest messages first
+            const orderedItems = scrapedItems.slice().reverse();
 
-                if (msgId) {
-                    const alreadyImported = await Job.findOne({
-                        where: { telegram_message_id: msgId }
-                    });
-                    if (alreadyImported) {
-                        console.log(`⏩ [Telegram Cron] Post ${msgId} already exists in DB. Skipping.`);
-                        channelResult.duplicates++;
-                        continue;
-                    }
-                }
+            // Batch check already imported IDs in a single DB query
+            const candidateIds = orderedItems.map(it => it.telegram_message_id).filter(Boolean);
+            let existingIdSet = new Set();
+            if (candidateIds.length > 0) {
+                const existingJobs = await Job.findAll({
+                    where: { telegram_message_id: { [Op.in]: candidateIds } },
+                    attributes: ['telegram_message_id']
+                });
+                existingIdSet = new Set(existingJobs.map(j => j.telegram_message_id));
+            }
 
-                const postNum = msgId && msgId.includes('/') ? msgId.split('/')[1] : (msgId || '');
-
-                console.log(`🧠 [Processing] Parsing item ${msgId || ''} (@${channel.channel_username})... Image: ${imageUrl ? 'Yes' : 'No'}`);
-                try {
-                    const extractedData = await grokService.extractJobData(text, imageUrl, {
-                        channelName: channel.channel_name,
-                        postNum
-                    });
-                    
-                    extractedData.source = 'telegram';
-                    extractedData.telegram_message_id = msgId;
-                    extractedData.telegram_raw_text = text || (imageUrl ? `وظيفة معلنة بالصورة` : '');
-                    
-                    if (imageUrl) {
-                        extractedData.image_url = imageUrl;
-                    }
-
-                    if (extractedData.contact_phone || (text && text.length > 80)) {
-                        const duplicateResult = await deduplicationService.isDuplicate(extractedData);
-                        if (duplicateResult.isDuplicate) {
-                            console.log(`⚠️ [Deduplication] Job rejected as duplicate (${duplicateResult.matchLevel}).`);
-                            channelResult.duplicates++;
-                            continue;
-                        }
-                    }
-
-                    // مطابقة التصنيف بدقة بالذكاء الاصطناعي
-                    let category_id = defaultCategoryId;
-                    if (extractedData.suggested_category_slug) {
-                        const matchedCat = allCategories.find(c => c.slug === extractedData.suggested_category_slug);
-                        if (matchedCat) category_id = matchedCat.id;
-                    }
-
-                    // مطابقة المحافظة
-                    let governorate_id = defaultGovernorateId;
-                    if (extractedData.suggested_governorate_slug) {
-                        const matchedGov = allGovernorates.find(g => g.slug === extractedData.suggested_governorate_slug);
-                        if (matchedGov) governorate_id = matchedGov.id;
-                    } else if (extractedData.governorate) {
-                        const matchedGovByName = allGovernorates.find(g => g.name.includes(extractedData.governorate) || extractedData.governorate.includes(g.name));
-                        if (matchedGovByName) governorate_id = matchedGovByName.id;
-                    }
-
-                    // تنظيف العنوان تماماً من أي كلمات مصور أو تليجرام
-                    let rawTitle = (extractedData.title || '').trim();
-                    rawTitle = rawTitle.replace(/إعلان وظيفة مصور/g, '')
-                                       .replace(/وظيفة مصورة/g, '')
-                                       .replace(/#\d+/g, '')
-                                       .replace(/[💥🔥✨⚡️🚀📢🔴📣]/g, '')
-                                       .trim();
-
-                    if (!rawTitle || rawTitle.length < 3) {
-                        rawTitle = 'فرصة عمل جديدة';
-                    }
-
-                    const safeSlug = rawTitle.toLowerCase().replace(/[^a-z0-9\u0600-\u06FF]+/g, '-').substring(0, 45);
-                    const jobSlug = `${safeSlug}-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
-                    const jobDescription = (extractedData.description || 'تفاصيل وشروط الوظيفة موضحة بالصورة المرفقة. اضغط تقديم لرؤية التفاصيل والتواصل.').trim();
-
-                    // الوظائف تنزل بحالة pending للمراجعة في قائمة "الوظائف المعلقة" كما طلبت تماماً
-                    const createdJob = await Job.create({
-                        title: rawTitle,
-                        slug: jobSlug,
-                        description: jobDescription,
-                        requirements: extractedData.requirements || null,
-                        company_name: extractedData.company_name || 'شركة معلنة',
-                        category_id,
-                        governorate_id,
-                        city: extractedData.city || null,
-                        salary_min: extractedData.salary_min ? parseInt(extractedData.salary_min) : null,
-                        salary_max: extractedData.salary_max ? parseInt(extractedData.salary_max) : null,
-                        min_experience_years: extractedData.experience_years ? parseInt(extractedData.experience_years) : null,
-                        qualification: ['none', 'diploma', 'institute', 'bachelors', 'masters', 'phd'].includes(extractedData.qualification) ? extractedData.qualification : 'none',
-                        contact_phone: extractedData.contact_phone || null,
-                        contact_whatsapp: extractedData.contact_whatsapp || extractedData.contact_phone || null,
-                        contact_info: extractedData.contact_phone ? `الهاتف: ${extractedData.contact_phone}` : null,
-                        image_url: extractedData.image_url || null,
-                        telegram_message_id: extractedData.telegram_message_id || null,
-                        telegram_message_url: null,
-                        telegram_raw_text: null,
-                        source: 'telegram',
-                        status: 'pending', // تذهب للمراجعة والاعتماد أولاً
-                        posted_by: null
-                    });
-                    
-                    console.log(`✅ [Telegram Cron] Saved pending review job: "${rawTitle}" (ID: ${createdJob.id})`);
-                    channelResult.added++;
-                    
-                } catch (procError) {
-                    console.error('❌ [Telegram Processing Error]:', procError.message);
-                    channelResult.errors.push(procError.message);
+            const unimportedItems = [];
+            for (const item of orderedItems) {
+                if (item.telegram_message_id && existingIdSet.has(item.telegram_message_id)) {
+                    channelResult.duplicates++;
+                } else {
+                    unimportedItems.push(item);
                 }
             }
-            
+
+            const itemsToProcess = unimportedItems.slice(0, maxItemsPerChannel);
+            channelResult.remaining = Math.max(0, unimportedItems.length - itemsToProcess.length);
+
+            // Process items in fast concurrent chunks with rotating Vision models
+            for (let i = 0; i < itemsToProcess.length; i += concurrencyLimit) {
+                const chunk = itemsToProcess.slice(i, i + concurrencyLimit);
+                await Promise.all(chunk.map(async (item, chunkIdx) => {
+                    const globalIdx = i + chunkIdx;
+                    const { text, imageUrl, telegram_message_id: msgId } = item;
+                    const postNum = msgId && msgId.includes('/') ? msgId.split('/')[1] : (msgId || '');
+
+                    console.log(`🧠 [Processing] Parsing item ${msgId || ''} (@${channel.channel_username})... Image: ${imageUrl ? 'Yes' : 'No'}`);
+                    try {
+                        const extractedData = await grokService.extractJobData(text, imageUrl, {
+                            channelName: channel.channel_name,
+                            postNum,
+                            modelOffset: globalIdx
+                        });
+
+                        // If pure image post and ALL AI models failed, skip saving a generic dummy placeholder so next pull retries cleanly
+                        if (extractedData._isFallback && imageUrl && (!text || text.length <= 30)) {
+                            console.warn(`⚠️ [Telegram Cron] AI Vision failed for image post ${msgId}; skipping placeholder save so it retries later.`);
+                            channelResult.errors.push(`تعذرت قراءة إحدى الصور مؤقتاً (${msgId})`);
+                            return;
+                        }
+
+                        extractedData.source = 'telegram';
+                        extractedData.telegram_message_id = msgId;
+                        extractedData.telegram_raw_text = text || (imageUrl ? 'وظيفة معلنة بالصورة' : '');
+                        if (imageUrl) {
+                            extractedData.image_url = imageUrl;
+                        }
+
+                        if (extractedData.contact_phone || (text && text.length > 80)) {
+                            const duplicateResult = await deduplicationService.isDuplicate(extractedData);
+                            if (duplicateResult.isDuplicate) {
+                                console.log(`⚠️ [Deduplication] Job rejected as duplicate (${duplicateResult.matchLevel}).`);
+                                channelResult.duplicates++;
+                                return;
+                            }
+                        }
+
+                        const category_id = resolveCategoryId(extractedData, text, allCategories, defaultCategoryId);
+                        const governorate_id = resolveGovernorateId(extractedData, text, allGovernorates, defaultGovernorateId);
+
+                        let rawTitle = (extractedData.title || '').trim();
+                        rawTitle = rawTitle.replace(/إعلان وظيفة مصور/g, '')
+                                           .replace(/وظيفة مصورة/g, '')
+                                           .replace(/#\d+/g, '')
+                                           .replace(/[💥🔥✨⚡️🚀📢🔴📣]/g, '')
+                                           .trim();
+
+                        if (!rawTitle || rawTitle.length < 3) {
+                            rawTitle = 'فرصة عمل جديدة';
+                        }
+
+                        const safeSlug = rawTitle.toLowerCase().replace(/[^a-z0-9\u0600-\u06FF]+/g, '-').substring(0, 45);
+                        const jobSlug = `${safeSlug}-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
+                        const jobDescription = (extractedData.description || 'تفاصيل وشروط الوظيفة موضحة بالصورة المرفقة. اضغط تقديم لرؤية التفاصيل والتواصل.').trim();
+
+                        const createdJob = await Job.create({
+                            title: rawTitle,
+                            slug: jobSlug,
+                            description: jobDescription,
+                            requirements: extractedData.requirements || null,
+                            company_name: extractedData.company_name || 'شركة معلنة',
+                            category_id,
+                            governorate_id,
+                            city: extractedData.city || null,
+                            salary_min: extractedData.salary_min ? parseInt(extractedData.salary_min) : null,
+                            salary_max: extractedData.salary_max ? parseInt(extractedData.salary_max) : null,
+                            min_experience_years: extractedData.experience_years ? parseInt(extractedData.experience_years) : null,
+                            qualification: ['none', 'diploma', 'institute', 'bachelors', 'masters', 'phd'].includes(extractedData.qualification) ? extractedData.qualification : 'none',
+                            contact_phone: extractedData.contact_phone || null,
+                            contact_whatsapp: extractedData.contact_whatsapp || extractedData.contact_phone || null,
+                            contact_info: extractedData.contact_phone ? `الهاتف: ${extractedData.contact_phone}` : null,
+                            image_url: extractedData.image_url || null,
+                            telegram_message_id: extractedData.telegram_message_id || null,
+                            telegram_message_url: null,
+                            telegram_raw_text: null,
+                            source: 'telegram',
+                            status: 'pending',
+                            posted_by: null
+                        });
+
+                        console.log(`✅ [Telegram Cron] Saved pending review job: "${rawTitle}" (Cat:${category_id}, Gov:${governorate_id}, ID:${createdJob.id})`);
+                        channelResult.added++;
+                    } catch (procError) {
+                        console.error('❌ [Telegram Processing Error]:', procError.message);
+                        channelResult.errors.push(procError.message);
+                    }
+                }));
+            }
+
             channel.jobs_created = (channel.jobs_created || 0) + channelResult.added;
             channel.messages_count = (channel.messages_count || 0) + channelResult.fetched;
             channel.last_scraped_at = new Date();
             await channel.save();
 
-            console.log(`🏁 [Telegram Cron] Finished @${channel.channel_username}: +${channelResult.added} added, ${channelResult.duplicates} skipped.`);
+            console.log(`🏁 [Telegram Cron] Finished @${channel.channel_username}: +${channelResult.added} added, ${channelResult.duplicates} skipped, ${channelResult.remaining} remaining.`);
             results.push(channelResult);
             totalAdded += channelResult.added;
         }

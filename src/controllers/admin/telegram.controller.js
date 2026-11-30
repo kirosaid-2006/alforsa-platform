@@ -119,8 +119,11 @@ exports.testPull = async (req, res) => {
                 if (r.duplicates > 0) {
                     msg += `(تم تخطي ${r.duplicates} لأنها مسجلة مسبقاً). `;
                 }
+                if (r.remaining > 0) {
+                    msg += `(متبقي ${r.remaining} منشور إضافي — اضغط سحب مرة أخرى لاستكمال الباقي). `;
+                }
                 if (r.errors && r.errors.length > 0) {
-                    msg += `[تفاصيل أخطاء: ${r.errors.join(' | ')}] `;
+                    msg += `[تنبيه: تعذرت قراءة ${r.errors.length} صورة] `;
                 }
                 
                 if (r.added > 0) {
@@ -150,16 +153,19 @@ exports.pullAll = async (req, res) => {
         let totalAdded = 0;
         let totalDuplicates = 0;
         
+        let totalRemaining = 0;
         results.forEach(r => {
             totalFetched += (r.fetched || 0);
             totalAdded += (r.added || 0);
             totalDuplicates += (r.duplicates || 0);
+            totalRemaining += (r.remaining || 0);
         });
 
         if (totalAdded > 0) {
-            req.flash('success', `🎉 اكتمل السحب الشامل: تم فحص ${totalFetched} رسالة وبوستر، وإضافة ${totalAdded} وظيفة جديدة للمراجعة بنجاح! تفقد صفحة الوظائف المعلقة.`);
+            const remNote = totalRemaining > 0 ? ` (متبقي ${totalRemaining} منشور إضافي، اضغط سحب مرة أخرى لاستكمالها)` : '';
+            req.flash('success', `🎉 اكتمل السحب: تم فحص ${totalFetched} رسالة وبوستر، وإضافة ${totalAdded} وظيفة جديدة للمراجعة بنجاح!${remNote}`);
         } else {
-            req.flash('warning', `ℹ️ اكتمل السحب الشامل: تم فحص ${totalFetched} رسالة، وجميعها مسجلة مسبقاً.`);
+            req.flash('warning', `ℹ️ اكتمل السحب: تم فحص ${totalFetched} رسالة، وجميعها مسجلة مسبقاً.`);
         }
         res.redirect('/admin/telegram');
     } catch (error) {
