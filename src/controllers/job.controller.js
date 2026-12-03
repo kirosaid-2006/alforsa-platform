@@ -1,16 +1,69 @@
-const { Job, Application, JobContactUnlock, ViewedJob, Category, Governorate, Report } = require('../models');
+const { Job, Application, JobContactUnlock, ViewedJob, Category, Governorate, Report, sequelize } = require('../models');
 const { Op } = require('sequelize');
+const { getActiveCategories, getAllGovernorates } = require('../utils/lookupCache');
+
+const JOBS_PER_PAGE = 8;
+
+const JOB_LIST_ATTRIBUTES = [
+    'id',
+    'title',
+    'slug',
+    'company_name',
+    'city',
+    'qualification',
+    'show_salary',
+    'salary_min',
+    'salary_max',
+    'published_at',
+    'createdAt',
+    'category_id',
+    'governorate_id'
+];
+
+async function fetchPaginatedJobs(whereClause, requestedPage) {
+    const page = Math.max(1, parseInt(requestedPage, 10) || 1);
+    const offset = (page - 1) * JOBS_PER_PAGE;
+
+    const [{ count, rows }, categories, governorates] = await Promise.all([
+        Job.findAndCountAll({
+            where: whereClause,
+            attributes: JOB_LIST_ATTRIBUTES,
+            include: [
+                { model: Category, as: 'category', attributes: ['id', 'name', 'slug'] },
+                { model: Governorate, as: 'governorate', attributes: ['id', 'name', 'slug'] }
+            ],
+            order: [['published_at', 'DESC'], ['createdAt', 'DESC']],
+            limit: JOBS_PER_PAGE,
+            offset
+        }),
+        getActiveCategories(),
+        getAllGovernorates()
+    ]);
+
+    const totalPages = Math.max(1, Math.ceil(count / JOBS_PER_PAGE));
+
+    return {
+        jobs: rows,
+        totalJobs: count,
+        totalPages,
+        currentPage: Math.min(page, totalPages),
+        categories,
+        governorates
+    };
+}
 
 exports.index = async (req, res) => {
     try {
-        const { q, cat, gov, qual, exp } = req.query;
+        const { q, cat, gov, qual, exp, page } = req.query;
         const whereClause = { status: 'published' };
+        const likeOp = sequelize.getDialect() === 'postgres' ? Op.iLike : Op.like;
 
-        if (q) {
+        if (q && q.trim()) {
+            const term = q.trim();
             whereClause[Op.or] = [
-                { title: { [Op.iLike]: `%${q}%` } },
-                { description: { [Op.iLike]: `%${q}%` } },
-                { company_name: { [Op.iLike]: `%${q}%` } }
+                { title: { [likeOp]: `%${term}%` } },
+                { description: { [likeOp]: `%${term}%` } },
+                { company_name: { [likeOp]: `%${term}%` } }
             ];
         }
 
@@ -24,24 +77,13 @@ exports.index = async (req, res) => {
             else if (exp === '5') whereClause.min_experience_years = { [Op.gte]: 5 };
         }
 
-        const jobs = await Job.findAll({
-            where: whereClause,
-            include: [
-                { model: Category, as: 'category' },
-                { model: Governorate, as: 'governorate' }
-            ],
-            order: [['published_at', 'DESC']]
-        });
-
-        const categories = await Category.findAll({ order: [['sort_order', 'ASC']] });
-        const governorates = await Governorate.findAll({ order: [['sort_order', 'ASC']] });
+        const data = await fetchPaginatedJobs(whereClause, page);
 
         res.render('pages/jobs/index', {
             title: 'الوظائف المتاحة',
             path: '/jobs',
-            jobs,
-            categories,
-            governorates,
+            baseUrl: '/jobs',
+            ...data,
             query: req.query
         });
     } catch (error) {
@@ -112,24 +154,18 @@ exports.showCategory = async (req, res) => {
         const category = await Category.findOne({ where: { slug } });
         if (!category) return res.redirect('/jobs');
 
-        const jobs = await Job.findAll({
-            where: { category_id: category.id, status: 'published' },
-            include: [
-                { model: Category, as: 'category' },
-                { model: Governorate, as: 'governorate' }
-            ],
-            order: [['published_at', 'DESC']]
-        });
-
-        const governorates = await Governorate.findAll({ order: [['sort_order', 'ASC']] });
+        const data = await fetchPaginatedJobs(
+            { category_id: category.id, status: 'published' },
+            req.query.page
+        );
 
         res.render('pages/jobs/index', {
             title: `وظائف ${category.name}`,
             path: '/jobs',
+            baseUrl: `/jobs/category/${slug}`,
             categoryName: category.name,
-            jobs,
-            governorates,
-            query: {}
+            ...data,
+            query: { cat: category.id }
         });
     } catch (error) {
         console.error(error);
@@ -194,8 +230,10 @@ exports.apply = async (req, res) => {
 
 exports.showQuickSubmit = async (req, res) => {
     try {
-        const categories = await Category.findAll({ order: [['sort_order', 'ASC']] });
-        const governorates = await Governorate.findAll({ order: [['sort_order', 'ASC']] });
+        const [categories, governorates] = await Promise.all([
+            getActiveCategories(),
+            getAllGovernorates()
+        ]);
         res.render('pages/jobs/quick-submit', {
             title: 'أعلن عن وظيفة',
             path: '/jobs/quick-submit',
@@ -220,21 +258,21 @@ exports.quickSubmit = async (req, res) => {
         const rawSlug = title.trim().toLowerCase().replace(/[^a-z0-9\u0600-\u06FF]+/g, '-');
         const slug = `${rawSlug}-${Date.now()}`;
 
-        const jobDescription = description && description.trim() !== '' 
-            ? description.trim() 
+        const jobDescription = description && description.trim() !== ''
+            ? description.trim()
             : `تطلب شركة/مصنع (${company_name}) شغل وظيفة (${title}). للمزيد والتواصل المباشر مع مسؤول التوظيف عبر الهاتف والواتساب الموضحين.`;
 
         await Job.create({
             title: title.trim(),
             slug,
             company_name: company_name.trim(),
-            category_id: parseInt(category_id),
-            governorate_id: parseInt(governorate_id),
+            category_id: parseInt(category_id, 10),
+            governorate_id: parseInt(governorate_id, 10),
             description: jobDescription,
             contact_phone: contact_phone.trim(),
             contact_whatsapp: contact_whatsapp ? contact_whatsapp.trim() : contact_phone.trim(),
             contact_info: `الهاتف: ${contact_phone.trim()}` + (contact_whatsapp ? ` | واتساب: ${contact_whatsapp.trim()}` : ''),
-            image_url: req.file ? `/uploads/jobs/${req.file.filename}` : null,
+            image_url: (req.file && req.file.filename) ? `/uploads/jobs/${req.file.filename}` : null,
             status: 'pending',
             source: 'web'
         });

@@ -1,46 +1,35 @@
-const { Category, Job, Governorate } = require('../models');
+const { Job, sequelize } = require('../models');
+const { getActiveCategories, getAllGovernorates } = require('../utils/lookupCache');
 
 exports.index = async (req, res) => {
     try {
-        // Fetch all categories to show on homepage
-        const categoryInstances = await Category.findAll({
-            where: { is_active: true },
-            order: [['sort_order', 'ASC']]
-        });
+        const [categoryRows, countRows, governorates] = await Promise.all([
+            getActiveCategories(),
+            Job.findAll({
+                attributes: [
+                    'category_id',
+                    [sequelize.fn('COUNT', sequelize.col('id')), 'cnt']
+                ],
+                where: { status: 'published' },
+                group: ['category_id'],
+                raw: true
+            }),
+            getAllGovernorates()
+        ]);
 
-        const categories = [];
-        for (const cat of categoryInstances) {
-            const catData = cat.toJSON();
-            catData.jobs_count = await Job.count({
-                where: { category_id: cat.id, status: 'published' }
-            });
-            categories.push(catData);
-        }
+        const countMap = new Map(
+            countRows.map(r => [Number(r.category_id), parseInt(r.cnt, 10) || 0])
+        );
 
-        // Fetch latest published jobs
-        const latestJobs = await Job.findAll({
-            where: { status: 'published' },
-            include: [
-                { model: Category, as: 'category' },
-                { model: Governorate, as: 'governorate' }
-            ],
-            order: [['published_at', 'DESC']],
-            limit: 5
-        });
+        const categories = categoryRows.map(cat => ({
+            ...cat,
+            jobs_count: countMap.get(Number(cat.id)) || 0
+        }));
 
-        // Fetch all governorates for search form
-        const governorates = await Governorate.findAll({
-            order: [['sort_order', 'ASC'], ['name', 'ASC']]
-        });
-
-        // Optional: Fetch basic stats for the trusted section (or use dummy data for now)
-        // Here we pass locals for the view to use
-        
         res.render('pages/home', {
             title: 'الرئيسية',
             path: '/',
             categories,
-            jobs: latestJobs,
             governorates
         });
     } catch (error) {

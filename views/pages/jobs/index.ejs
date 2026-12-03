@@ -261,7 +261,8 @@
                 <button type="submit" class="btn btn-primary" style="flex: 1; height: 40px; padding: 0 1rem; border-radius: 10px; font-weight: 800; background: linear-gradient(135deg, #0e3a47 0%, #164e63 100%);">
                     بحث
                 </button>
-                <% if (typeof query !== 'undefined' && Object.keys(query).length > 0) { %>
+                <% const hasFilter = typeof query !== 'undefined' && (query.q || (query.cat && typeof categoryName === 'undefined') || query.gov || query.qual || query.exp); %>
+                <% if (hasFilter) { %>
                     <a href="/jobs" class="btn btn-outline" style="height: 40px; padding: 0 0.85rem; border-color: var(--danger); color: var(--danger) !important; background: var(--danger-bg); border-radius: 10px;" title="إلغاء الفلاتر">✖</a>
                 <% } %>
             </div>
@@ -278,7 +279,7 @@
                 <p style="color: #64748b; font-size: 0.85rem; margin: 0;">فرص عمل مباشرة ومفحوصة بواسطة مكتب التوظيف</p>
             </div>
             <span style="background: rgba(255,255,255,0.88); border: 1px solid var(--border); color: #475569; font-weight: 700; padding: 0.25rem 0.7rem; border-radius: 9999px; font-size: 0.82rem;">
-                <%= locals.jobs ? jobs.length : 0 %> وظيفة متاحة
+                <%= typeof totalJobs !== 'undefined' ? totalJobs : (locals.jobs ? jobs.length : 0) %> وظيفة متاحة
             </span>
         </div>
 
@@ -328,6 +329,50 @@
                     </div>
                 <% }) %>
             </div>
+
+            <% if (typeof totalPages !== 'undefined' && totalPages > 1) { %>
+                <%
+                    const pageBase = typeof baseUrl !== 'undefined' ? baseUrl : '/jobs';
+                    const buildPageUrl = (targetPage) => {
+                        const params = new URLSearchParams();
+                        if (typeof query !== 'undefined') {
+                            if (query.q) params.set('q', query.q);
+                            if (query.cat && pageBase === '/jobs') params.set('cat', query.cat);
+                            if (query.gov) params.set('gov', query.gov);
+                            if (query.qual) params.set('qual', query.qual);
+                            if (query.exp) params.set('exp', query.exp);
+                        }
+                        params.set('page', String(targetPage));
+                        return `${pageBase}?${params.toString()}`;
+                    };
+                    const cur = typeof currentPage !== 'undefined' ? currentPage : 1;
+                    const startPage = Math.max(1, cur - 2);
+                    const endPage = Math.min(totalPages, cur + 2);
+                %>
+                <nav class="f-pagination" aria-label="تصفح الصفحات" style="display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 0.45rem; margin-top: 1.5rem;">
+                    <% if (cur > 1) { %>
+                        <a href="<%= buildPageUrl(cur - 1) %>" class="btn btn-outline" style="padding: 0.45rem 0.9rem; font-size: 0.88rem; border-radius: 9px; background: white;">السابق</a>
+                    <% } %>
+
+                    <% if (startPage > 1) { %>
+                        <a href="<%= buildPageUrl(1) %>" class="btn btn-outline" style="padding: 0.45rem 0.8rem; font-size: 0.88rem; border-radius: 9px; background: white;">1</a>
+                        <% if (startPage > 2) { %><span style="color: #64748b; padding: 0 0.25rem;">...</span><% } %>
+                    <% } %>
+
+                    <% for (let p = startPage; p <= endPage; p++) { %>
+                        <a href="<%= buildPageUrl(p) %>" class="btn <%= p === cur ? 'btn-primary' : 'btn-outline' %>" style="padding: 0.45rem 0.85rem; font-size: 0.88rem; border-radius: 9px; <%= p === cur ? 'font-weight: 800;' : 'background: white;' %>"><%= p %></a>
+                    <% } %>
+
+                    <% if (endPage < totalPages) { %>
+                        <% if (endPage < totalPages - 1) { %><span style="color: #64748b; padding: 0 0.25rem;">...</span><% } %>
+                        <a href="<%= buildPageUrl(totalPages) %>" class="btn btn-outline" style="padding: 0.45rem 0.8rem; font-size: 0.88rem; border-radius: 9px; background: white;"><%= totalPages %></a>
+                    <% } %>
+
+                    <% if (cur < totalPages) { %>
+                        <a href="<%= buildPageUrl(cur + 1) %>" class="btn btn-outline" style="padding: 0.45rem 0.9rem; font-size: 0.88rem; border-radius: 9px; background: white;">التالي</a>
+                    <% } %>
+                </nav>
+            <% } %>
             
         <% } else { %>
             <!-- Empty State -->
