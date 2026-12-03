@@ -23,6 +23,7 @@
             <% if (locals.applications && applications.length > 0) { %>
                 <div style="display: flex; flex-direction: column; gap: 1rem;">
                     <% applications.forEach(app => { %>
+                        <% if (!app.job) return; %>
                         <div style="border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 1.5rem; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem;">
                             <div style="flex: 1; min-width: 250px;">
                                 <h4 style="margin-bottom: 0.5rem; font-size: 1.25rem;">

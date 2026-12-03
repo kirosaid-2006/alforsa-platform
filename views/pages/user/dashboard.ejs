@@ -35,6 +35,7 @@
 
             <% if (locals.recentApplications && recentApplications.length > 0) { %>
                 <% recentApplications.forEach(app => { %>
+                    <% if (!app.job) return; %>
                     <div style="display: flex; justify-content: space-between; align-items: center; padding: 1rem 0; border-bottom: 1px solid var(--border);">
                         <div>
                             <a href="/jobs/<%= app.job.slug %>" style="font-weight: 700; font-size: 1.1rem; display: block; margin-bottom: 0.25rem;"><%= app.job.title %></a>

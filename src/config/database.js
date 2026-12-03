@@ -19,20 +19,41 @@ if (process.env.DB_DIALECT === 'sqlite' || !process.env.DB_DIALECT) {
         logging: false,
     });
 } else {
-    // الاتصال بـ PostgreSQL للإنتاج مع تفعيل الـ Connection Pool للسرعة القصوى
+    // الاتصال بـ PostgreSQL للإنتاج مع إعدادات مستقرة للبيئة السحابية وإعادة المحاولة التلقائية
     const pg = require('pg');
+    const pgCommonConfig = {
+        dialect: 'postgres',
+        dialectModule: pg,
+        logging: false,
+        pool: {
+            max: 3,
+            min: 0,
+            acquire: 20000,
+            idle: 5000,
+            evict: 5000
+        },
+        retry: {
+            max: 3,
+            match: [
+                /SequelizeConnectionError/,
+                /SequelizeConnectionRefusedError/,
+                /SequelizeHostNotFoundError/,
+                /SequelizeHostNotReachableError/,
+                /SequelizeInvalidConnectionError/,
+                /SequelizeConnectionTimedOutError/,
+                /Connection terminated unexpectedly/,
+                /ECONNRESET/,
+                /ETIMEDOUT/,
+                /EPIPE/
+            ]
+        }
+    };
+
     if (process.env.DATABASE_URL) {
         sequelize = new Sequelize(process.env.DATABASE_URL, {
-            dialect: 'postgres',
-            dialectModule: pg,
-            logging: false,
-            pool: {
-                max: 5,
-                min: 0,
-                acquire: 30000,
-                idle: 10000
-            },
+            ...pgCommonConfig,
             dialectOptions: {
+                keepAlive: true,
                 ssl: {
                     require: true,
                     rejectUnauthorized: false
@@ -46,15 +67,7 @@ if (process.env.DB_DIALECT === 'sqlite' || !process.env.DB_DIALECT) {
             username: process.env.DB_USER,
             password: process.env.DB_PASSWORD,
             database: process.env.DB_NAME,
-            dialect: 'postgres',
-            dialectModule: pg,
-            logging: false,
-            pool: {
-                max: 5,
-                min: 0,
-                acquire: 30000,
-                idle: 10000
-            }
+            ...pgCommonConfig,
         });
     }
 }

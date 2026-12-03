@@ -57,7 +57,7 @@ exports.isAuthenticated = (req, res, next) => {
     }
     
     // If it's an AJAX request (like fetch), return 401 instead of redirecting
-    if (req.xhr || req.headers.accept.indexOf('json') > -1 || req.headers['content-type'] === 'application/json') {
+    if (req.xhr || (req.headers.accept || '').indexOf('json') > -1 || req.headers['content-type'] === 'application/json') {
         return res.status(401).json({ error: 'يجب تسجيل الدخول أولاً للوصول إلى هذه الصفحة.' });
     }
     

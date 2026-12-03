@@ -43,17 +43,17 @@ exports.register = async (req, res) => {
         // Basic validations
         if (password !== confirm_password) {
             req.flash('error', 'كلمات المرور غير متطابقة.');
-            return res.redirect('back');
+            return res.redirect('/auth/register');
         }
 
         if (national_id.length !== 14) {
             req.flash('error', 'الرقم القومي يجب أن يتكون من 14 رقم بالضبط.');
-            return res.redirect('back');
+            return res.redirect('/auth/register');
         }
 
         if (phone.length !== 11 || whatsapp_phone.length !== 11) {
             req.flash('error', 'رقم الهاتف ورقم الواتساب يجب أن يتكونا من 11 رقم بالضبط.');
-            return res.redirect('back');
+            return res.redirect('/auth/register');
         }
 
         // Check if phone, national_id, or email (case-insensitive) already exists
@@ -72,14 +72,14 @@ exports.register = async (req, res) => {
             if (existingUser.phone === phone) req.flash('error', 'رقم الهاتف مستخدم بالفعل.');
             else if (existingUser.national_id === national_id) req.flash('error', 'الرقم القومي مستخدم بالفعل.');
             else if (email && existingUser.email && existingUser.email.toLowerCase() === email) req.flash('error', 'البريد الإلكتروني مستخدم بالفعل.');
-            return res.redirect('back');
+            return res.redirect('/auth/register');
         }
 
         // Get standard 'user' role
         const userRole = await Role.findOne({ where: { name: 'user' } });
         if (!userRole) {
             req.flash('error', 'حدث خطأ في النظام الداخلي. الدور غير موجود.');
-            return res.redirect('back');
+            return res.redirect('/auth/register');
         }
 
         // Create User
@@ -114,7 +114,7 @@ exports.register = async (req, res) => {
     } catch (error) {
         console.error('Registration Error:', error);
         req.flash('error', 'حدث خطأ أثناء التسجيل. يرجى التأكد من صحة البيانات (تأكد أن الرقم القومي 14 رقم والهاتف 11 رقم).');
-        res.redirect('back');
+        res.redirect('/auth/register');
     }
 };
 
@@ -127,7 +127,12 @@ exports.showLogin = (req, res) => {
 
 exports.login = async (req, res) => {
     try {
-        let { login_identifier, password } = req.body;
+        let { login_identifier, password } = req.body || {};
+
+        if (!login_identifier || !password) {
+            req.flash('error', 'يرجى إدخال رقم الهاتف أو البريد الإلكتروني وكلمة المرور.');
+            return res.redirect('/auth/login');
+        }
 
         // Convert Arabic numerals to English numerals
         const toEnglishNumbers = (str) => {
@@ -136,7 +141,7 @@ exports.login = async (req, res) => {
             return str.replace(/[٠-٩]/g, w => arabicNumbers.indexOf(w));
         };
         
-        login_identifier = toEnglishNumbers((login_identifier || '').trim());
+        login_identifier = toEnglishNumbers(String(login_identifier).trim());
         const normalizedIdentifier = login_identifier.toLowerCase();
 
         const user = await User.findOne({
@@ -151,46 +156,60 @@ exports.login = async (req, res) => {
 
         if (!user || !user.is_active || user.is_banned) {
             req.flash('error', 'بيانات الدخول غير صحيحة أو الحساب موقوف.');
-            return res.redirect('back');
+            return res.redirect('/auth/login');
         }
 
-        const isValid = await user.validPassword(password);
+        const isValid = await user.validPassword(String(password));
         if (!isValid) {
             req.flash('error', 'كلمة المرور غير صحيحة.');
-            return res.redirect('back');
+            return res.redirect('/auth/login');
         }
+
+        const roleName = user.Role ? user.Role.name : 'user';
+        const firstName = (user.full_name || 'مستخدم').trim().split(/\s+/)[0];
 
         // Set session
         req.session.user = {
             id: user.id,
-            full_name: user.full_name,
-            role: user.Role.name
+            full_name: user.full_name || 'مستخدم',
+            role: roleName
         };
 
-        req.flash('success', `مرحباً بك مجدداً ${user.full_name.split(' ')[0]}`);
+        req.flash('success', `مرحباً بك مجدداً ${firstName}`);
         
-        req.session.save((err) => {
-            if (err) console.error('Session save error:', err);
-            
-            // Redirect based on role or to saved redirect
+        const finishLoginRedirect = () => {
             const redirectUrl = req.query.redirect;
-            if (redirectUrl) {
+            if (redirectUrl && typeof redirectUrl === 'string' && redirectUrl.startsWith('/') && !redirectUrl.startsWith('//')) {
                 return res.redirect(redirectUrl);
             }
 
-            if (user.Role.name === 'admin' || user.Role.name === 'super_admin') {
-                res.redirect('/admin');
-            } else if (user.Role.name === 'employer') {
-                res.redirect('/employer');
+            if (roleName === 'admin' || roleName === 'super_admin' || roleName === 'moderator') {
+                return res.redirect('/admin');
+            } else if (roleName === 'employer') {
+                return res.redirect('/employer');
             } else {
-                res.redirect('/user/dashboard');
+                return res.redirect('/user/dashboard');
             }
+        };
+
+        req.session.save((err) => {
+            if (err) {
+                console.error('Session save error (retrying once):', err);
+                return req.session.save((retryErr) => {
+                    if (retryErr) {
+                        console.error('Session save retry failed:', retryErr);
+                        return res.redirect('/auth/login');
+                    }
+                    finishLoginRedirect();
+                });
+            }
+            finishLoginRedirect();
         });
 
     } catch (error) {
         console.error('Login Error:', error);
-        req.flash('error', 'حدث خطأ أثناء تسجيل الدخول.');
-        res.redirect('back');
+        req.flash('error', 'حدث خطأ أثناء تسجيل الدخول. يرجى المحاولة مرة أخرى.');
+        res.redirect('/auth/login');
     }
 };
 
