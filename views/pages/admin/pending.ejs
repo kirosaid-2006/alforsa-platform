@@ -21,7 +21,7 @@
                         </div>
                         <div style="text-align: left;">
                             <span class="badge badge-warning" style="margin-bottom: 0.5rem; display: inline-block;">قيد المراجعة</span><br>
-                            <small style="color: var(--text-muted);">بواسطة: <%= job.posted_by_admin ? 'Grok AI (تليجرام)' : 'شركة' %></small>
+                            <small style="color: var(--text-muted);">بواسطة: <%= job.source === 'telegram' ? 'Grok AI (تليجرام)' : 'شركة / إرسال مباشر' %></small>
                         </div>
                     </div>
 
@@ -39,12 +39,24 @@
                     <% } %>
 
                     <div style="display: flex; gap: 2rem; background: var(--bg-body); padding: 1rem; border-radius: var(--radius-sm); align-items: center; flex-wrap: wrap;">
-                        <% if (job.salary) { %>
-                            <div><span style="color: var(--text-muted); font-size: 0.9rem;">الراتب:</span> <strong style="color: var(--success);"><%= job.salary %></strong></div>
+                        <% if (job.salary_min || job.salary_max) { %>
+                            <div>
+                                <span style="color: var(--text-muted); font-size: 0.9rem;">الراتب:</span>
+                                <strong style="color: var(--success);">
+                                    <% if (job.salary_min && job.salary_max) { %>
+                                        <%= job.salary_min %> - <%= job.salary_max %> ج.م
+                                    <% } else { %>
+                                        <%= job.salary_min || job.salary_max %> ج.م
+                                    <% } %>
+                                </strong>
+                            </div>
                         <% } %>
                         <div><span style="color: var(--text-muted); font-size: 0.9rem;">طريقة التواصل:</span> <strong><%= job.contact_info || job.contact_phone %></strong></div>
-                        <% if (job.contact_whatsapp || job.contact_phone) { %>
-                            <a href="https://wa.me/<%= (job.contact_whatsapp || job.contact_phone).replace(/[^0-9]/g, '') %>" target="_blank" class="btn" style="background: #25D366; color: white !important; padding: 0.4rem 1rem; font-size: 0.9rem; border-radius: 8px; text-decoration: none;">
+                        <% if (job.contact_whatsapp || job.contact_phone) { 
+                            let waNum = String(job.contact_whatsapp || job.contact_phone).replace(/[^0-9]/g, '');
+                            if (waNum.startsWith('01')) waNum = '2' + waNum;
+                        %>
+                            <a href="https://wa.me/<%= waNum %>" target="_blank" class="btn" style="background: #25D366; color: white !important; padding: 0.4rem 1rem; font-size: 0.9rem; border-radius: 8px; text-decoration: none;">
                                 💬 تواصل مع الشركة عبر واتساب
                             </a>
                         <% } %>

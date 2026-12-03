@@ -188,6 +188,13 @@ const Job = sequelize.define('Job', {
 }, {
   tableName: 'jobs',
   timestamps: true,
+  indexes: [
+    { fields: ['status', 'published_at', 'createdAt'] },
+    { fields: ['status', 'category_id'] },
+    { fields: ['status', 'governorate_id'] },
+    { fields: ['posted_by'] },
+    { fields: ['expires_at'] }
+  ]
 });
 
 module.exports = Job;

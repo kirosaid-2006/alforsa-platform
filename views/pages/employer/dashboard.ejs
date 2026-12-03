@@ -89,9 +89,11 @@
                                     <span class="badge badge-primary"><%= job.status %></span>
                                 <% } %>
                                 
-                                <div style="display: flex; gap: 0.5rem;">
-                                    <a href="/employer/jobs/<%= job.id %>/edit" class="btn btn-outline" style="padding: 0.2rem 0.5rem; font-size: 0.8rem;">تعديل</a>
-                                </div>
+                                <% if (job.status === 'published') { %>
+                                    <div style="display: flex; gap: 0.5rem;">
+                                        <a href="/jobs/<%= job.slug %>" target="_blank" class="btn btn-outline" style="padding: 0.2rem 0.6rem; font-size: 0.8rem;">عرض الإعلان</a>
+                                    </div>
+                                <% } %>
                             </div>
                         </div>
                     <% }) %>

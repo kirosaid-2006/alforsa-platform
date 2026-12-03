@@ -22,7 +22,7 @@ const startOutcomeSurveyJob = () => {
                 },
                 include: [
                     { model: User, where: { consent_notifications: true } },
-                    { model: Job },
+                    { model: Job, as: 'job' },
                     { model: EmploymentOutcome, required: false }
                 ]
             });
@@ -30,13 +30,13 @@ const startOutcomeSurveyJob = () => {
             let countNew = 0;
             for (const app of applications) {
                 // If it doesn't have an outcome, it means they haven't filled the survey
-                if (!app.EmploymentOutcome) {
+                if (!app.EmploymentOutcome && app.job) {
                     // Send notification
                     await notificationService.createNotification(
                         app.user_id,
                         'survey_reminder',
                         'استبيان نتيجة التوظيف 📝',
-                        `لقد مر 15 يوماً على تقديمك لوظيفة "${app.Job.title}". يرجى إخبارنا بالنتيجة.`,
+                        `لقد مر 15 يوماً على تقديمك لوظيفة "${app.job.title}". يرجى إخبارنا بالنتيجة.`,
                         `/user/survey/${app.id}`
                     );
                     
@@ -54,18 +54,19 @@ const startOutcomeSurveyJob = () => {
                     next_reminder_at: { [Op.lte]: new Date() }
                 },
                 include: [
-                    { model: Application, include: [{ model: Job }] },
+                    { model: Application, include: [{ model: Job, as: 'job' }] },
                     { model: User, where: { consent_notifications: true } }
                 ]
             });
 
             let countFollowup = 0;
             for (const outcome of waitingOutcomes) {
+                if (!outcome.Application || !outcome.Application.job) continue;
                 await notificationService.createNotification(
                     outcome.user_id,
                     'survey_reminder_followup',
                     'متابعة نتيجة التوظيف 📝',
-                    `هل استجد أي جديد بخصوص تقديمك لوظيفة "${outcome.Application.Job.title}"؟`,
+                    `هل استجد أي جديد بخصوص تقديمك لوظيفة "${outcome.Application.job.title}"؟`,
                     `/user/survey/${outcome.application_id}`
                 );
 

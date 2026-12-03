@@ -1,7 +1,7 @@
 <div class="qs-page-wrapper">
 
     <!-- Success Pop-Up Modal -->
-    <% if (locals.messages && locals.messages.success && messages.success.length > 0) { %>
+    <% if (locals.success_messages && success_messages.length > 0) { %>
         <div id="successModal" class="qs-modal-overlay">
             <div class="qs-modal-content">
                 <!-- Animated Check Icon -->
@@ -16,7 +16,7 @@
                 </h3>
 
                 <p class="qs-modal-desc">
-                    <%= messages.success %>
+                    <%= success_messages[0] %>
                 </p>
 
                 <button type="button" onclick="document.getElementById('successModal').style.display='none'" class="qs-modal-btn">
@@ -46,9 +46,9 @@
             <p>انشر إعلانك الآن وسيصل فوراً لآلاف الباحثين عن عمل والكوادر المؤهلة في محافظتك.</p>
         </div>
 
-        <% if (locals.messages && locals.messages.error && messages.error.length > 0) { %>
+        <% if (locals.error_messages && error_messages.length > 0) { %>
             <div class="qs-error-banner">
-                ⚠️ <%= messages.error %>
+                ⚠️ <%= error_messages[0] %>
             </div>
         <% } %>
 

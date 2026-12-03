@@ -6,7 +6,7 @@ exports.showSurvey = async (req, res) => {
 
         const application = await Application.findOne({
             where: { id: applicationId, user_id: req.user.id },
-            include: [{ model: Job }]
+            include: [{ model: Job, as: 'job' }]
         });
 
         if (!application) {
@@ -42,7 +42,7 @@ exports.submitSurvey = async (req, res) => {
 
         const application = await Application.findOne({
             where: { id: applicationId, user_id: req.user.id },
-            include: [{ model: Job }]
+            include: [{ model: Job, as: 'job' }]
         });
 
         if (!application) return res.redirect('/user/dashboard');
@@ -58,8 +58,8 @@ exports.submitSurvey = async (req, res) => {
         });
 
         // Update Job Hired Count if hired via platform
-        if (outcome === 'hired' && via_platform === 'true') {
-            await application.Job.increment('hired_count');
+        if (outcome === 'hired' && via_platform === 'true' && application.job) {
+            await application.job.increment('hired_count');
         }
 
         // Set next reminder logic if still waiting
@@ -70,11 +70,15 @@ exports.submitSurvey = async (req, res) => {
             await newOutcome.save();
         }
 
+        if (req.session) {
+            delete req.session.pendingSurveysCache;
+        }
+
         req.flash('success', 'تم استلام ردك بنجاح! شكراً لمساعدتنا في تحسين المنصة.');
         res.redirect('/user/dashboard');
     } catch (error) {
         console.error('Submit Survey Error:', error);
         req.flash('error', 'حدث خطأ أثناء حفظ الاستبيان.');
-        res.redirect('back');
+        res.redirect(`/user/survey/${req.params.applicationId}`);
     }
 };

@@ -70,7 +70,22 @@ const uploadJobImage = multer({
     fileFilter: imageFilter
 });
 
+const handleJobImageUpload = (redirectTarget) => (req, res, next) => {
+    uploadJobImage.single('job_image')(req, res, (err) => {
+        if (err) {
+            const msg = err.code === 'LIMIT_FILE_SIZE'
+                ? 'حجم صورة الإعلان يجب ألا يتجاوز 5 ميجابايت.'
+                : (err.message || 'تعذر رفع الصورة، يرجى التأكد من صيغة الصورة.');
+            req.flash('error', msg);
+            const destination = typeof redirectTarget === 'function' ? redirectTarget(req) : redirectTarget;
+            return res.redirect(destination);
+        }
+        next();
+    });
+};
+
 module.exports = {
     uploadCV,
-    uploadJobImage
+    uploadJobImage,
+    handleJobImageUpload
 };

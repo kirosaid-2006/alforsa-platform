@@ -89,4 +89,31 @@
             </div>
         <% } %>
     </div>
+
+    <% if (locals.totalPages && totalPages > 1) { 
+        const buildPageUrl = (p) => {
+            const params = new URLSearchParams();
+            if (query && query.category_id) params.set('category_id', query.category_id);
+            if (query && query.status) params.set('status', query.status);
+            if (p > 1) params.set('page', String(p));
+            const qs = params.toString();
+            return qs ? `/admin/jobs?${qs}` : '/admin/jobs';
+        };
+    %>
+        <nav aria-label="تصفح وظائف الإدارة" style="display: flex; justify-content: center; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-top: 2rem;">
+            <% if (currentPage > 1) { %>
+                <a href="<%= buildPageUrl(currentPage - 1) %>" class="btn btn-outline" style="padding: 0.45rem 0.9rem;">السابق</a>
+            <% } %>
+            <% for (let p = 1; p <= totalPages; p++) { %>
+                <% if (p === currentPage) { %>
+                    <span class="btn btn-primary" style="padding: 0.45rem 0.9rem;"><%= p %></span>
+                <% } else if (p === 1 || p === totalPages || Math.abs(p - currentPage) <= 2) { %>
+                    <a href="<%= buildPageUrl(p) %>" class="btn btn-outline" style="padding: 0.45rem 0.9rem;"><%= p %></a>
+                <% } %>
+            <% } %>
+            <% if (currentPage < totalPages) { %>
+                <a href="<%= buildPageUrl(currentPage + 1) %>" class="btn btn-outline" style="padding: 0.45rem 0.9rem;">التالي</a>
+            <% } %>
+        </nav>
+    <% } %>
 </div>

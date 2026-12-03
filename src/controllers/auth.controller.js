@@ -1,10 +1,13 @@
-const { User, Role, Governorate, Category, sequelize } = require('../models');
+const { User, Role, sequelize } = require('../models');
 const { Op } = require('sequelize');
+const { getAllGovernorates, getActiveCategories } = require('../utils/lookupCache');
 
 exports.showRegister = async (req, res) => {
     try {
-        const governorates = await Governorate.findAll({ order: [['sort_order', 'ASC'], ['name', 'ASC']] });
-        const categories = await Category.findAll({ order: [['sort_order', 'ASC']] });
+        const [governorates, categories] = await Promise.all([
+            getAllGovernorates(),
+            getActiveCategories()
+        ]);
         
         res.render('pages/auth/register', {
             title: 'إنشاء حساب جديد',
@@ -262,6 +265,13 @@ exports.login = async (req, res) => {
         req.flash('error', 'حدث خطأ أثناء تسجيل الدخول. يرجى المحاولة مرة أخرى.');
         res.redirect('/auth/login');
     }
+};
+
+exports.showForgotPassword = (req, res) => {
+    res.render('pages/auth/forgot-password', {
+        title: 'استعادة كلمة المرور',
+        path: '/auth/forgot-password'
+    });
 };
 
 exports.logout = (req, res) => {

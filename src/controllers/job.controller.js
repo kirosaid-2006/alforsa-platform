@@ -180,10 +180,10 @@ exports.apply = async (req, res) => {
         }
 
         const jobId = req.params.id;
-        const job = await Job.findByPk(jobId);
+        const job = await Job.findOne({ where: { id: jobId, status: 'published' } });
 
         if (!job) {
-            return res.status(404).json({ error: 'الوظيفة غير موجودة' });
+            return res.status(404).json({ error: 'الوظيفة غير موجودة أو غير متاحة حالياً' });
         }
 
         const [application, created] = await Application.findOrCreate({

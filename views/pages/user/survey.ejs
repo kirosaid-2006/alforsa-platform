@@ -3,7 +3,7 @@
     <div style="text-align: center; margin-bottom: 2rem;">
         <span style="font-size: 3rem; display: block; margin-bottom: 1rem;">📝</span>
         <h1 style="color: var(--primary); font-size: 1.8rem; margin-bottom: 0.5rem;">استبيان نتيجة التوظيف</h1>
-        <p style="color: var(--text-secondary);">لقد مر أكثر من 15 يوماً على تقديمك لوظيفة <strong style="color: var(--text-primary);">"<%= application.Job.title %>"</strong> في شركة <strong style="color: var(--text-primary);">"<%= application.Job.company_name %>"</strong>.</p>
+        <p style="color: var(--text-secondary);">لقد مر أكثر من 15 يوماً على تقديمك لوظيفة <strong style="color: var(--text-primary);">"<%= application.job ? application.job.title : '' %>"</strong> في شركة <strong style="color: var(--text-primary);">"<%= application.job ? application.job.company_name : '' %>"</strong>.</p>
     </div>
 
     <form action="/user/survey/<%= application.id %>" method="POST">

@@ -16,9 +16,11 @@ const {
 } = require('../../models');
 const { Op } = require('sequelize');
 
+const ADMIN_USERS_PER_PAGE = 25;
+
 exports.index = async (req, res) => {
     try {
-        const { search, qual, college } = req.query;
+        const { search, qual, college, page } = req.query;
         const whereClause = {};
         const likeOp = sequelize.getDialect() === 'postgres' ? Op.iLike : Op.like;
 
@@ -39,26 +41,39 @@ exports.index = async (req, res) => {
             whereClause.college_institute = { [likeOp]: `%${college}%` };
         }
 
-        const users = await User.findAll({
-            where: whereClause,
-            include: [{ model: Role }],
-            order: [['createdAt', 'DESC']]
-        });
+        const requestedPage = Math.max(1, parseInt(page, 10) || 1);
+        const offset = (requestedPage - 1) * ADMIN_USERS_PER_PAGE;
 
-        const uniqueColleges = await User.findAll({
-            attributes: ['college_institute'],
-            where: {
-                college_institute: { [Op.ne]: null, [Op.ne]: '' }
-            },
-            group: ['college_institute'],
-            order: [['college_institute', 'ASC']]
-        });
+        const [{ count, rows }, uniqueColleges] = await Promise.all([
+            User.findAndCountAll({
+                where: whereClause,
+                attributes: ['id', 'full_name', 'phone', 'is_banned', 'createdAt', 'role_id'],
+                include: [{ model: Role, attributes: ['id', 'name'] }],
+                order: [['createdAt', 'DESC']],
+                limit: ADMIN_USERS_PER_PAGE,
+                offset
+            }),
+            User.findAll({
+                attributes: ['college_institute'],
+                where: {
+                    college_institute: { [Op.and]: [{ [Op.ne]: null }, { [Op.ne]: '' }] }
+                },
+                group: ['college_institute'],
+                order: [['college_institute', 'ASC']],
+                raw: true
+            })
+        ]);
+
         const collegeList = uniqueColleges.map(u => u.college_institute);
+        const totalPages = Math.max(1, Math.ceil(count / ADMIN_USERS_PER_PAGE));
 
         res.render('pages/admin/users', {
             title: 'إدارة المستخدمين',
             path: '/admin/users',
-            users,
+            users: rows,
+            totalUsers: count,
+            totalPages,
+            currentPage: Math.min(requestedPage, totalPages),
             collegeList,
             query: req.query
         });

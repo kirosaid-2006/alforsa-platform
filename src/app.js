@@ -25,7 +25,7 @@ app.set('layout', 'layouts/main');
 // Middlewares
 app.set('trust proxy', 1);
 app.use(express.static(path.join(__dirname, '../public'), {
-    maxAge: '1d'
+    maxAge: '7d'
 }));
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
@@ -84,6 +84,17 @@ app.use((req, res, next) => {
 
 // Routes
 app.use('/', routes);
+
+// 404 Handler for unmatched routes
+app.use((req, res) => {
+    if (req.xhr || (req.headers.accept || '').includes('json')) {
+        return res.status(404).json({ error: 'الصفحة غير موجودة' });
+    }
+    res.status(404).render('pages/404', {
+        title: 'الصفحة غير موجودة',
+        path: ''
+    });
+});
 
 // Global Express Error Handler (prevents unhandled crashes / raw 500s)
 app.use((err, req, res, next) => {

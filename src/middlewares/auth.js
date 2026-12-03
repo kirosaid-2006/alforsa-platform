@@ -1,39 +1,52 @@
 const { User, Role, sequelize } = require('../models');
 
+const PENDING_SURVEY_CACHE_MS = 5 * 60 * 1000; // 5 minutes per user session
+const ROLE_PERMS_CACHE_MS = 2 * 60 * 1000; // 2 minutes in-memory role permission cache
+const rolePermissionsCache = new Map();
+
 // Load user and pending survey counts for views
 exports.attachUser = async (req, res, next) => {
     if (req.session && req.session.user) {
         try {
             const user = await User.findByPk(req.session.user.id, {
-                include: [{ model: Role }]
+                attributes: { exclude: ['password_hash', 'national_id'] },
+                include: [{ model: Role, attributes: ['id', 'name'] }]
             });
             if (user) {
                 res.locals.user = user;
                 req.user = user; // Attach to req for controllers
                 
-                // Calculate pending surveys if it's a regular user
+                // Calculate pending surveys if it's a regular user (cached in session for 5 min)
                 if (user.Role && user.Role.name === 'user') {
-                    const { Application, EmploymentOutcome } = require('../models');
-                    const { Op } = require('sequelize');
-                    
-                    // 15 days ago
-                    const fifteenDaysAgo = new Date();
-                    fifteenDaysAgo.setDate(fifteenDaysAgo.getDate() - 15);
-                    
-                    const pendingSurveysCount = await Application.count({
-                        where: {
-                            user_id: user.id,
-                            createdAt: { [Op.lte]: fifteenDaysAgo },
-                            // Count only if there is no outcome record
-                            '$EmploymentOutcome.id$': null
-                        },
-                        include: [{
-                            model: EmploymentOutcome,
-                            required: false
-                        }]
-                    });
-                    
-                    res.locals.pendingSurveys = pendingSurveysCount;
+                    const cache = req.session.pendingSurveysCache;
+                    const forceRefresh = req.path.startsWith('/user/survey') || req.path === '/user/my-applications';
+                    if (!forceRefresh && cache && (Date.now() - cache.checkedAt) < PENDING_SURVEY_CACHE_MS) {
+                        res.locals.pendingSurveys = cache.count;
+                    } else {
+                        const { Application, EmploymentOutcome } = require('../models');
+                        const { Op } = require('sequelize');
+                        
+                        const fifteenDaysAgo = new Date();
+                        fifteenDaysAgo.setDate(fifteenDaysAgo.getDate() - 15);
+                        
+                        const pendingSurveysCount = await Application.count({
+                            where: {
+                                user_id: user.id,
+                                createdAt: { [Op.lte]: fifteenDaysAgo },
+                                '$EmploymentOutcome.id$': null
+                            },
+                            include: [{
+                                model: EmploymentOutcome,
+                                required: false
+                            }]
+                        });
+                        
+                        req.session.pendingSurveysCache = {
+                            count: pendingSurveysCount,
+                            checkedAt: Date.now()
+                        };
+                        res.locals.pendingSurveys = pendingSurveysCount;
+                    }
                 }
             } else {
                 res.locals.user = null;
@@ -110,9 +123,18 @@ exports.hasPermission = (permissionName) => {
         }
         
         try {
-            const role = await Role.findByPk(req.user.Role.id);
-            const permissions = await role.getPermissions();
-            const hasPerm = permissions.some(p => p.name === permissionName);
+            const roleId = req.user.Role.id;
+            const cached = rolePermissionsCache.get(roleId);
+            let permNames;
+            if (cached && (Date.now() - cached.cachedAt) < ROLE_PERMS_CACHE_MS) {
+                permNames = cached.permNames;
+            } else {
+                const role = await Role.findByPk(roleId);
+                const permissions = await role.getPermissions({ attributes: ['name'] });
+                permNames = new Set(permissions.map(p => p.name));
+                rolePermissionsCache.set(roleId, { permNames, cachedAt: Date.now() });
+            }
+            const hasPerm = permNames.has(permissionName);
             
             if (hasPerm) {
                 return next();

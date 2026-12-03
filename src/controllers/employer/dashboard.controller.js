@@ -1,4 +1,5 @@
-const { Job, Governorate, Category, JobContactUnlock } = require('../../models');
+const { Job } = require('../../models');
+const { getAllGovernorates, getActiveCategories } = require('../../utils/lookupCache');
 
 exports.index = async (req, res) => {
     try {
@@ -29,8 +30,10 @@ exports.index = async (req, res) => {
 
 exports.showPostJob = async (req, res) => {
     try {
-        const governorates = await Governorate.findAll({ order: [['sort_order', 'ASC']] });
-        const categories = await Category.findAll({ order: [['sort_order', 'ASC']] });
+        const [governorates, categories] = await Promise.all([
+            getAllGovernorates(),
+            getActiveCategories()
+        ]);
 
         res.render('pages/employer/post-job', {
             title: 'نشر وظيفة جديدة',
@@ -70,7 +73,7 @@ exports.postJob = async (req, res) => {
             contact_phone,
             contact_whatsapp,
             contact_info,
-            image_url: req.file ? `/uploads/jobs/${req.file.filename}` : null,
+            image_url: (req.file && req.file.filename) ? `/uploads/jobs/${req.file.filename}` : null,
             posted_by: req.user.id,
             status: 'pending',
             source: 'web'
@@ -81,6 +84,6 @@ exports.postJob = async (req, res) => {
     } catch (error) {
         console.error('Post Job Error:', error);
         req.flash('error', 'حدث خطأ أثناء إضافة الوظيفة. يرجى التأكد من صحة البيانات.');
-        res.redirect('back');
+        res.redirect('/employer/post-job');
     }
 };

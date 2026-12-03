@@ -20,6 +20,7 @@ router.post('/register', isGuest, handleCvUpload, authController.register);
 
 router.get('/login', isGuest, authController.showLogin);
 router.post('/login', isGuest, authController.login);
+router.get('/forgot-password', isGuest, authController.showForgotPassword);
 
 router.get('/logout', authController.logout);
 

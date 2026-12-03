@@ -1,4 +1,43 @@
 const { Job, Category, Governorate } = require('../../models');
+const { getActiveCategories, getAllGovernorates } = require('../../utils/lookupCache');
+
+const ADMIN_JOBS_PER_PAGE = 20;
+
+/**
+ * Parse salary inputs into integer bounds compatible with Job.salary_min / Job.salary_max.
+ * Supports explicit salary_min/salary_max fields and falls back to parsing a legacy "salary" string.
+ */
+function parseSalaryRange(body) {
+    const parseOptInt = (val) => {
+        if (val === undefined || val === null || String(val).trim() === '') return null;
+        const parsed = parseInt(String(val).replace(/[^0-9]/g, ''), 10);
+        return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+    };
+
+    let salaryMin = parseOptInt(body.salary_min);
+    let salaryMax = parseOptInt(body.salary_max);
+
+    if (salaryMin === null && salaryMax === null && body.salary) {
+        const matches = String(body.salary).match(/\d[\d,]*/g);
+        if (matches && matches.length > 0) {
+            const nums = matches
+                .map((m) => parseInt(m.replace(/,/g, ''), 10))
+                .filter((n) => Number.isFinite(n) && n > 0);
+            if (nums.length === 1) {
+                salaryMin = nums[0];
+            } else if (nums.length >= 2) {
+                salaryMin = Math.min(nums[0], nums[1]);
+                salaryMax = Math.max(nums[0], nums[1]);
+            }
+        }
+    }
+
+    if (salaryMin !== null && salaryMax !== null && salaryMin > salaryMax) {
+        [salaryMin, salaryMax] = [salaryMax, salaryMin];
+    }
+
+    return { salary_min: salaryMin, salary_max: salaryMax };
+}
 
 exports.pending = async (req, res) => {
     try {
@@ -52,8 +91,10 @@ exports.approve = async (req, res) => {
 
 exports.showCreate = async (req, res) => {
     try {
-        const categories = await require('../../models').Category.findAll();
-        const governorates = await require('../../models').Governorate.findAll();
+        const [categories, governorates] = await Promise.all([
+            getActiveCategories(),
+            getAllGovernorates()
+        ]);
         
         res.render('pages/admin/jobs-create', {
             title: 'إضافة وظيفة',
@@ -71,10 +112,11 @@ exports.store = async (req, res) => {
     try {
         const { 
             title, company_name, category_id, governorate_id, 
-            description, salary, contact_phone, contact_whatsapp,
+            description, contact_phone, contact_whatsapp,
             qualification, min_experience_years, working_hours 
         } = req.body;
         
+        const { salary_min, salary_max } = parseSalaryRange(req.body);
         const slug = title.toLowerCase().replace(/[^a-z0-9\u0600-\u06FF]+/g, '-') + '-' + Date.now();
 
         await Job.create({
@@ -82,18 +124,19 @@ exports.store = async (req, res) => {
             slug,
             description,
             company_name,
-            salary: salary || null,
+            salary_min,
+            salary_max,
+            show_salary: Boolean(salary_min || salary_max),
             qualification: qualification || null,
-            min_experience_years: min_experience_years ? parseInt(min_experience_years) : null,
+            min_experience_years: min_experience_years !== undefined && min_experience_years !== '' ? parseInt(min_experience_years, 10) : null,
             working_hours: working_hours || null,
             contact_phone,
             contact_whatsapp: contact_whatsapp || null,
-            image_url: req.file ? `/uploads/jobs/${req.file.filename}` : null,
+            image_url: (req.file && req.file.filename) ? `/uploads/jobs/${req.file.filename}` : null,
             status: 'published', // Admin posts are published immediately
             published_at: new Date(),
             approved_at: new Date(),
             approved_by: req.user.id,
-            is_remote: false,
             category_id,
             governorate_id,
             posted_by: req.user.id
@@ -182,28 +225,39 @@ exports.deleteReport = async (req, res) => {
 
 exports.index = async (req, res) => {
     try {
-        const { category_id, status } = req.query;
+        const { category_id, status, page } = req.query;
         const whereClause = {};
         
         if (category_id) whereClause.category_id = category_id;
         if (status) whereClause.status = status;
 
-        const jobs = await Job.findAll({
-            where: whereClause,
-            include: [
-                { model: Category, as: 'category' },
-                { model: Governorate, as: 'governorate' },
-                { model: require('../../models').User, as: 'employer', attributes: ['full_name', 'email'] }
-            ],
-            order: [['createdAt', 'DESC']]
-        });
+        const requestedPage = Math.max(1, parseInt(page, 10) || 1);
+        const offset = (requestedPage - 1) * ADMIN_JOBS_PER_PAGE;
 
-        const categories = await Category.findAll();
+        const [{ count, rows }, categories] = await Promise.all([
+            Job.findAndCountAll({
+                where: whereClause,
+                attributes: ['id', 'title', 'slug', 'company_name', 'status', 'createdAt', 'category_id', 'governorate_id'],
+                include: [
+                    { model: Category, as: 'category', attributes: ['id', 'name'] },
+                    { model: Governorate, as: 'governorate', attributes: ['id', 'name'] }
+                ],
+                order: [['createdAt', 'DESC']],
+                limit: ADMIN_JOBS_PER_PAGE,
+                offset
+            }),
+            getActiveCategories()
+        ]);
+
+        const totalPages = Math.max(1, Math.ceil(count / ADMIN_JOBS_PER_PAGE));
 
         res.render('pages/admin/jobs-index', {
             title: 'إدارة الوظائف',
             path: '/admin/jobs',
-            jobs,
+            jobs: rows,
+            totalJobs: count,
+            totalPages,
+            currentPage: Math.min(requestedPage, totalPages),
             categories,
             query: req.query
         });
@@ -223,8 +277,10 @@ exports.edit = async (req, res) => {
             return res.redirect('/admin/jobs');
         }
 
-        const categories = await Category.findAll();
-        const governorates = await Governorate.findAll();
+        const [categories, governorates] = await Promise.all([
+            getActiveCategories(),
+            getAllGovernorates()
+        ]);
 
         res.render('pages/admin/jobs-edit', {
             title: 'تعديل وظيفة',
@@ -244,7 +300,7 @@ exports.update = async (req, res) => {
         const { id } = req.params;
         const { 
             title, company_name, category_id, governorate_id, 
-            description, salary, contact_phone, contact_whatsapp,
+            description, contact_phone, contact_whatsapp,
             qualification, min_experience_years, working_hours, status
         } = req.body;
         
@@ -254,20 +310,24 @@ exports.update = async (req, res) => {
             return res.redirect('/admin/jobs');
         }
 
+        const { salary_min, salary_max } = parseSalaryRange(req.body);
+
         job.title = title;
         job.company_name = company_name;
         job.category_id = category_id;
         job.governorate_id = governorate_id;
         job.description = description;
-        job.salary = salary || null;
+        job.salary_min = salary_min;
+        job.salary_max = salary_max;
+        job.show_salary = Boolean(salary_min || salary_max);
         job.contact_phone = contact_phone;
         job.contact_whatsapp = contact_whatsapp || null;
         job.qualification = qualification || null;
-        job.min_experience_years = min_experience_years ? parseInt(min_experience_years) : null;
+        job.min_experience_years = min_experience_years !== undefined && min_experience_years !== '' ? parseInt(min_experience_years, 10) : null;
         job.working_hours = working_hours || null;
         job.status = status || job.status;
 
-        if (req.file) {
+        if (req.file && req.file.filename) {
             job.image_url = `/uploads/jobs/${req.file.filename}`;
         }
 

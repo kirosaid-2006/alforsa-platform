@@ -21,9 +21,9 @@ router.get('/jobs/pending', hasPermission('jobs.approve'), jobsController.pendin
 router.post('/jobs/:id/approve', hasPermission('jobs.approve'), jobsController.approve);
 router.post('/jobs/:id/reject', hasPermission('jobs.approve'), jobsController.reject);
 router.get('/jobs/create', jobsController.showCreate);
-router.post('/jobs/create', upload.uploadJobImage.single('job_image'), jobsController.store);
+router.post('/jobs/create', upload.handleJobImageUpload('/admin/jobs/create'), jobsController.store);
 router.get('/jobs/:id/edit', hasPermission('jobs.manage'), jobsController.edit);
-router.post('/jobs/:id/edit', hasPermission('jobs.manage'), upload.uploadJobImage.single('job_image'), jobsController.update);
+router.post('/jobs/:id/edit', hasPermission('jobs.manage'), upload.handleJobImageUpload((req) => `/admin/jobs/${req.params.id}/edit`), jobsController.update);
 router.post('/jobs/:id/delete', hasPermission('jobs.manage'), jobsController.destroy);
 
 // Reports Management

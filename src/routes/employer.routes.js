@@ -12,6 +12,6 @@ router.get('/jobs', employerController.index); // alias for dashboard list
 const upload = require('../middlewares/upload');
 
 router.get('/post-job', employerController.showPostJob);
-router.post('/post-job', upload.uploadJobImage.single('job_image'), employerController.postJob);
+router.post('/post-job', upload.handleJobImageUpload('/employer/post-job'), employerController.postJob);
 
 module.exports = router;

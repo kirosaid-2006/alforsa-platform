@@ -3,34 +3,15 @@ const router = express.Router();
 const homeController = require('../controllers/home.controller');
 const authRoutes = require('./auth.routes');
 const { attachUser } = require('../middlewares/auth');
+const { publicEdgeCache } = require('../middlewares/cache');
 
 // Apply global middlewares
 router.use(attachUser);
 
 // Home route
-router.get('/', homeController.index);
-router.get('/about', homeController.about);
-router.get('/faq', homeController.faq);
-
-// Temporary Promotion Route
-router.get('/promote-admin-forsa-2026', async (req, res) => {
-    try {
-        const { User, Role } = require('../models');
-        const user = await User.findOne({ where: { phone: '01227727762' } });
-        if (!user) {
-            return res.send('❌ لم يتم العثور على مستخدم مسجل برقم الهاتف 01227727762. تأكد من إنشاء الحساب أولاً!');
-        }
-        const adminRole = await Role.findOne({ where: { name: 'super_admin' } });
-        if (!adminRole) {
-            return res.send('❌ لم يتم العثور على رتبة super_admin في قاعدة البيانات!');
-        }
-        user.role_id = adminRole.id;
-        await user.save();
-        res.send('✨ تم ترقية الحساب رقم 01227727762 إلى مدير عام (super_admin) بنجاح! قم بتسجيل الخروج والدخول مجدداً.');
-    } catch (e) {
-        res.status(500).send('Error: ' + e.message);
-    }
-});
+router.get('/', publicEdgeCache(60, 300), homeController.index);
+router.get('/about', publicEdgeCache(300, 600), homeController.about);
+router.get('/faq', publicEdgeCache(300, 600), homeController.faq);
 
 // Feature routes
 router.use('/auth', authRoutes);

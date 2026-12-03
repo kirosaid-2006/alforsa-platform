@@ -1,27 +1,63 @@
-const { EmploymentOutcome, Category } = require('../../models');
+const { EmploymentOutcome, Job } = require('../../models');
 const { Sequelize } = require('sequelize');
+const { getActiveCategories } = require('../../utils/lookupCache');
 
 exports.index = async (req, res) => {
     try {
-        // 1. Total Hired
-        const totalHired = await EmploymentOutcome.count({
-            where: { outcome: 'hired' }
-        });
+        const [outcomeGroups, categoryHiredGroups, categories] = await Promise.all([
+            EmploymentOutcome.findAll({
+                attributes: [
+                    'outcome',
+                    'via_platform',
+                    [Sequelize.fn('COUNT', Sequelize.col('id')), 'cnt']
+                ],
+                group: ['outcome', 'via_platform'],
+                raw: true
+            }),
+            EmploymentOutcome.findAll({
+                attributes: [
+                    [Sequelize.col('job.category_id'), 'category_id'],
+                    [Sequelize.fn('COUNT', Sequelize.col('EmploymentOutcome.id')), 'hired_count']
+                ],
+                include: [{
+                    model: Job,
+                    as: 'job',
+                    attributes: [],
+                    required: true
+                }],
+                where: { outcome: 'hired' },
+                group: [Sequelize.col('job.category_id')],
+                raw: true
+            }),
+            getActiveCategories()
+        ]);
 
-        // 2. Hired via Platform
-        const platformHired = await EmploymentOutcome.count({
-            where: { outcome: 'hired', via_platform: true }
-        });
+        let totalHired = 0;
+        let platformHired = 0;
+        let rejected = 0;
+        let waiting = 0;
+        let noContact = 0;
+        let totalOutcomes = 0;
 
-        // 3. Success Rate
-        const totalOutcomes = await EmploymentOutcome.count();
+        for (const row of outcomeGroups) {
+            const count = parseInt(row.cnt, 10) || 0;
+            totalOutcomes += count;
+            if (row.outcome === 'hired') {
+                totalHired += count;
+                if (row.via_platform === true || row.via_platform === 1 || row.via_platform === 'true') {
+                    platformHired += count;
+                }
+            } else if (row.outcome === 'rejected') {
+                rejected += count;
+            } else if (row.outcome === 'waiting') {
+                waiting += count;
+            } else if (row.outcome === 'no_contact') {
+                noContact += count;
+            }
+        }
+
         const successRate = totalOutcomes > 0 ? Math.round((totalHired / totalOutcomes) * 100) : 0;
 
-        // 4. Survey Distribution
-        const rejected = await EmploymentOutcome.count({ where: { outcome: 'rejected' } });
-        const waiting = await EmploymentOutcome.count({ where: { outcome: 'waiting' } });
-        const noContact = await EmploymentOutcome.count({ where: { outcome: 'no_contact' } });
-        
         const surveyStats = totalOutcomes > 0 ? {
             hired: Math.round((totalHired / totalOutcomes) * 100),
             rejected: Math.round((rejected / totalOutcomes) * 100),
@@ -29,26 +65,15 @@ exports.index = async (req, res) => {
             noContact: Math.round((noContact / totalOutcomes) * 100),
         } : null;
 
-        // 5. Top Categories
-        // Since sqlite doesn't support advanced joins with count easily in pure Sequelize, we'll do a simpler approach
-        // We'll fetch all categories and count hired outcomes
-        const categories = await Category.findAll();
-        const topCategories = [];
-        
-        for (const cat of categories) {
-            const count = await EmploymentOutcome.count({
-                include: [{
-                    model: require('../../models').Job,
-                    as: 'job',
-                    where: { category_id: cat.id }
-                }],
-                where: { outcome: 'hired' }
-            });
-            if (count > 0) {
-                topCategories.push({ name: cat.name, hired_count: count });
-            }
-        }
-        topCategories.sort((a, b) => b.hired_count - a.hired_count);
+        const categoryMap = new Map(categories.map(c => [Number(c.id), c.name]));
+        const topCategories = categoryHiredGroups
+            .map(row => ({
+                name: categoryMap.get(Number(row.category_id)) || 'غير محدد',
+                hired_count: parseInt(row.hired_count, 10) || 0
+            }))
+            .filter(item => item.hired_count > 0)
+            .sort((a, b) => b.hired_count - a.hired_count)
+            .slice(0, 5);
 
         res.render('pages/admin/analytics', {
             title: 'إحصائيات التوظيف',
@@ -57,7 +82,7 @@ exports.index = async (req, res) => {
             platformHired,
             successRate,
             surveyStats,
-            topCategories: topCategories.slice(0, 5) // Top 5
+            topCategories
         });
     } catch (error) {
         console.error('Analytics Error:', error);

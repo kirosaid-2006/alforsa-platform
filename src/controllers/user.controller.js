@@ -1,31 +1,27 @@
 const { Application, Job, EmploymentOutcome } = require('../models');
+const { getAllGovernorates } = require('../utils/lookupCache');
 
 exports.dashboard = async (req, res) => {
     try {
         const userId = req.user.id;
 
-        const applicationsCount = await Application.count({ where: { user_id: userId } });
-        
-        // Count saved jobs logic (simplified for now as we don't have direct access without SavedJob model imported)
-        const userWithSaved = await req.user.getSavedJobs();
-        const savedCount = userWithSaved.length;
-
-        // Fetch recent applications for dashboard
-        const recentApplications = await Application.findAll({
-            where: { user_id: userId },
-            include: [
-                { model: Job, as: 'job' },
-                { model: EmploymentOutcome, required: false }
-            ],
-            order: [['createdAt', 'DESC']],
-            limit: 5
-        });
+        const [applicationsCount, recentApplications] = await Promise.all([
+            Application.count({ where: { user_id: userId } }),
+            Application.findAll({
+                where: { user_id: userId },
+                include: [
+                    { model: Job, as: 'job', attributes: ['id', 'title', 'slug', 'company_name', 'contact_phone', 'contact_whatsapp', 'contact_info'] },
+                    { model: EmploymentOutcome, required: false }
+                ],
+                order: [['createdAt', 'DESC']],
+                limit: 5
+            })
+        ]);
 
         res.render('pages/user/dashboard', {
             title: 'لوحة التحكم',
             path: '/user/dashboard',
             applicationsCount,
-            savedCount,
             recentApplications
         });
     } catch (error) {
@@ -78,7 +74,7 @@ exports.savedJobs = async (req, res) => {
 
 exports.showProfile = async (req, res) => {
     try {
-        const governorates = await require('../models').Governorate.findAll({ order: [['sort_order', 'ASC'], ['name', 'ASC']] });
+        const governorates = await getAllGovernorates();
         
         res.render('pages/user/profile', {
             title: 'تعديل الملف الشخصي',
