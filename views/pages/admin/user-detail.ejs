@@ -3,9 +3,16 @@
 
 <!-- Main Content -->
 <div>
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; flex-wrap: wrap; gap: 0.75rem;">
         <h2 style="margin: 0;">ملف المستخدم: <%= userProfile.full_name %> 👤</h2>
-        <a href="/admin/users" class="btn btn-outline">العودة للقائمة ↩️</a>
+        <div style="display: flex; gap: 0.5rem; align-items: center;">
+            <% if (user.id !== userProfile.id && (!userProfile.Role || userProfile.Role.name !== 'super_admin')) { %>
+                <form action="/admin/users/<%= userProfile.id %>/delete" method="POST" style="margin: 0;" onsubmit="return confirm('هل أنت متأكد من حذف هذا الحساب نهائياً؟');">
+                    <button type="submit" class="btn btn-danger" style="padding: 0.5rem 1rem;">حذف المستخدم نهائياً 🗑️</button>
+                </form>
+            <% } %>
+            <a href="/admin/users" class="btn btn-outline">العودة للقائمة ↩️</a>
+        </div>
     </div>
 
     <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 2rem; align-items: start;">

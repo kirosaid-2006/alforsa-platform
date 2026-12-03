@@ -27,32 +27,76 @@ exports.register = async (req, res) => {
             last_job_title, consent_save_data, consent_disclaimer, consent_notifications
         } = req.body;
 
-        // Convert Arabic numerals to English numerals
-        const toEnglishNumbers = (str) => {
-            if (!str) return str;
+        // Convert Arabic/Persian numerals and clean mobile formatting/spaces
+        const normalizeDigits = (str) => {
+            if (!str) return '';
             const arabicNumbers = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
-            return str.replace(/[٠-٩]/g, w => arabicNumbers.indexOf(w));
+            const persianNumbers = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
+            let out = String(str)
+                .replace(/[٠-٩]/g, w => arabicNumbers.indexOf(w))
+                .replace(/[۰-۹]/g, w => persianNumbers.indexOf(w))
+                .replace(/[\u200E\u200F\u202A-\u202E\s\-()]/g, '');
+            if (out.startsWith('+20')) out = '0' + out.slice(3);
+            else if (out.startsWith('0020')) out = '0' + out.slice(4);
+            else if (out.startsWith('20') && out.length === 12) out = '0' + out.slice(2);
+            return out;
         };
 
-        national_id = toEnglishNumbers((national_id || '').trim());
-        phone = toEnglishNumbers((phone || '').trim());
-        whatsapp_phone = toEnglishNumbers((whatsapp_phone || '').trim());
-        email = email ? email.trim().toLowerCase() : null;
-        full_name = full_name ? full_name.trim() : full_name;
+        national_id = normalizeDigits(national_id);
+        phone = normalizeDigits(phone);
+        whatsapp_phone = normalizeDigits(whatsapp_phone) || phone;
+        email = email ? String(email).trim().toLowerCase() : null;
+        if (email === '') email = null;
+        full_name = full_name ? String(full_name).trim() : '';
+        city = city ? String(city).trim() : '';
+
+        if (!full_name || full_name.length < 2) {
+            req.flash('error', 'يرجى إدخال الاسم بالكامل.');
+            return res.redirect('/auth/register');
+        }
 
         // Basic validations
+        if (!password || password.length < 6) {
+            req.flash('error', 'كلمة المرور يجب ألا تقل عن 6 أحرف.');
+            return res.redirect('/auth/register');
+        }
+
         if (password !== confirm_password) {
             req.flash('error', 'كلمات المرور غير متطابقة.');
             return res.redirect('/auth/register');
         }
 
-        if (national_id.length !== 14) {
+        if (national_id.length !== 14 || !/^\d{14}$/.test(national_id)) {
             req.flash('error', 'الرقم القومي يجب أن يتكون من 14 رقم بالضبط.');
             return res.redirect('/auth/register');
         }
 
-        if (phone.length !== 11 || whatsapp_phone.length !== 11) {
+        if (phone.length !== 11 || whatsapp_phone.length !== 11 || !/^\d{11}$/.test(phone) || !/^\d{11}$/.test(whatsapp_phone)) {
             req.flash('error', 'رقم الهاتف ورقم الواتساب يجب أن يتكونا من 11 رقم بالضبط.');
+            return res.redirect('/auth/register');
+        }
+
+        // Fallback extraction for birth_date and gender from Egyptian National ID (helpful on mobile browsers)
+        if ((!birth_date || !/^\d{4}-\d{2}-\d{2}$/.test(birth_date)) && /^[23]\d{13}$/.test(national_id)) {
+            const century = national_id.charAt(0) === '2' ? '19' : '20';
+            const yy = national_id.substring(1, 3);
+            const mm = national_id.substring(3, 5);
+            const dd = national_id.substring(5, 7);
+            birth_date = `${century}${yy}-${mm}-${dd}`;
+        }
+
+        if (!birth_date || !/^\d{4}-\d{2}-\d{2}$/.test(birth_date)) {
+            req.flash('error', 'يرجى اختيار تاريخ الميلاد بشكل صحيح.');
+            return res.redirect('/auth/register');
+        }
+
+        if (!gender && /^[23]\d{13}$/.test(national_id)) {
+            gender = (parseInt(national_id.charAt(12), 10) % 2 === 1) ? 'male' : 'female';
+        }
+
+        const govIdInt = parseInt(governorate_id, 10);
+        if (!govIdInt || !city || !qualification || !employment_status || !experience_level || !gender) {
+            req.flash('error', 'يرجى استكمال جميع الحقول الإجبارية المطلوبة.');
             return res.redirect('/auth/register');
         }
 
@@ -92,21 +136,21 @@ exports.register = async (req, res) => {
             password_hash: password, // hooked to hash automatically
             birth_date,
             gender,
-            governorate_id,
+            governorate_id: govIdInt,
             city,
-            detailed_address,
-            church_name,
+            detailed_address: detailed_address ? String(detailed_address).trim() : null,
+            church_name: church_name ? String(church_name).trim() : null,
             qualification,
-            college_institute,
-            specialization,
+            college_institute: college_institute ? String(college_institute).trim() : null,
+            specialization: specialization ? String(specialization).trim() : null,
             employment_status,
             experience_level,
-            last_job_title,
-            cv_url: req.file ? `/uploads/cvs/${req.file.filename}` : null,
+            last_job_title: last_job_title ? String(last_job_title).trim() : null,
+            cv_url: (req.file && req.file.filename) ? `/uploads/cvs/${req.file.filename}` : null,
             role_id: userRole.id,
-            consent_save_data: consent_save_data === 'on',
-            consent_disclaimer: consent_disclaimer === 'on',
-            consent_notifications: consent_notifications === 'on'
+            consent_save_data: consent_save_data === 'on' || consent_save_data === 'true' || consent_save_data === true,
+            consent_disclaimer: consent_disclaimer === 'on' || consent_disclaimer === 'true' || consent_disclaimer === true,
+            consent_notifications: consent_notifications === 'on' || consent_notifications === 'true' || consent_notifications === true
         });
 
         req.flash('success', 'تم إنشاء الحساب بنجاح! يمكنك الآن تسجيل الدخول.');
@@ -134,14 +178,21 @@ exports.login = async (req, res) => {
             return res.redirect('/auth/login');
         }
 
-        // Convert Arabic numerals to English numerals
-        const toEnglishNumbers = (str) => {
-            if (!str) return str;
+        // Normalize phone numbers or email cleanly
+        let rawIdentifier = String(login_identifier).replace(/[\u200E\u200F\u202A-\u202E]/g, '').trim();
+        if (!rawIdentifier.includes('@')) {
             const arabicNumbers = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
-            return str.replace(/[٠-٩]/g, w => arabicNumbers.indexOf(w));
-        };
-        
-        login_identifier = toEnglishNumbers(String(login_identifier).trim());
+            const persianNumbers = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
+            rawIdentifier = rawIdentifier
+                .replace(/[٠-٩]/g, w => arabicNumbers.indexOf(w))
+                .replace(/[۰-۹]/g, w => persianNumbers.indexOf(w))
+                .replace(/[\s\-()]/g, '');
+            if (rawIdentifier.startsWith('+20')) rawIdentifier = '0' + rawIdentifier.slice(3);
+            else if (rawIdentifier.startsWith('0020')) rawIdentifier = '0' + rawIdentifier.slice(4);
+            else if (rawIdentifier.startsWith('20') && rawIdentifier.length === 12) rawIdentifier = '0' + rawIdentifier.slice(2);
+        }
+
+        login_identifier = rawIdentifier;
         const normalizedIdentifier = login_identifier.toLowerCase();
 
         const user = await User.findOne({

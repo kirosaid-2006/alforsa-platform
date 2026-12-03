@@ -15,7 +15,7 @@
             </div>
             <div class="form-group">
                 <label class="form-label">الرقم القومي (14 رقم) *</label>
-                <input type="text" name="national_id" id="national_id_input" class="form-control" required minlength="14" maxlength="14" pattern="[0-9٠-٩]{14}" title="يجب إدخال 14 رقم بالضبط" placeholder="xxxxxxxxxxxxxx">
+                <input type="text" inputmode="numeric" name="national_id" id="national_id_input" class="form-control" required minlength="14" maxlength="20" placeholder="xxxxxxxxxxxxxx">
                 <small style="color: var(--text-muted);">لن يتم مشاركة رقمك القومي مع الشركات (يُستخدم لتحديد السن تلقائياً)</small>
             </div>
         </div>
@@ -23,11 +23,11 @@
         <div class="form-row">
             <div class="form-group">
                 <label class="form-label">رقم الهاتف (11 رقم) *</label>
-                <input type="text" name="phone" class="form-control" required minlength="11" maxlength="11" pattern="[0-9٠-٩]{11}" title="يجب إدخال 11 رقم بالضبط" placeholder="مثال: 01xxxxxxxxx">
+                <input type="tel" inputmode="numeric" name="phone" class="form-control" required minlength="11" maxlength="16" placeholder="مثال: 01xxxxxxxxx">
             </div>
             <div class="form-group">
                 <label class="form-label">رقم الواتساب (11 رقم) *</label>
-                <input type="text" name="whatsapp_phone" class="form-control" required minlength="11" maxlength="11" pattern="[0-9٠-٩]{11}" title="يجب إدخال 11 رقم بالضبط" placeholder="مثال: 01xxxxxxxxx">
+                <input type="tel" inputmode="numeric" name="whatsapp_phone" class="form-control" required minlength="11" maxlength="16" placeholder="مثال: 01xxxxxxxxx">
             </div>
         </div>
 

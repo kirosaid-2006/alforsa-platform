@@ -1,16 +1,33 @@
-const { User, Role, Application, Job, EmploymentOutcome } = require('../../models');
+const {
+    User,
+    Role,
+    Application,
+    Job,
+    EmploymentOutcome,
+    JobContactUnlock,
+    TelegramChannel,
+    Notification,
+    Setting,
+    Report,
+    AuditLog,
+    SavedJob,
+    ViewedJob,
+    sequelize
+} = require('../../models');
 const { Op } = require('sequelize');
 
 exports.index = async (req, res) => {
     try {
         const { search, qual, college } = req.query;
         const whereClause = {};
+        const likeOp = sequelize.getDialect() === 'postgres' ? Op.iLike : Op.like;
 
         if (search) {
             whereClause[Op.or] = [
-                { full_name: { [Op.like]: `%${search}%` } },
-                { national_id: { [Op.like]: `%${search}%` } },
-                { phone: { [Op.like]: `%${search}%` } }
+                { full_name: { [likeOp]: `%${search}%` } },
+                { national_id: { [likeOp]: `%${search}%` } },
+                { phone: { [likeOp]: `%${search}%` } },
+                { email: { [likeOp]: `%${search}%` } }
             ];
         }
 
@@ -19,7 +36,7 @@ exports.index = async (req, res) => {
         }
 
         if (college) {
-            whereClause.college_institute = { [Op.like]: `%${college}%` };
+            whereClause.college_institute = { [likeOp]: `%${college}%` };
         }
 
         const users = await User.findAll({
@@ -27,8 +44,7 @@ exports.index = async (req, res) => {
             include: [{ model: Role }],
             order: [['createdAt', 'DESC']]
         });
-        
-        // Get unique colleges for the dropdown
+
         const uniqueColleges = await User.findAll({
             attributes: ['college_institute'],
             where: {
@@ -38,7 +54,7 @@ exports.index = async (req, res) => {
             order: [['college_institute', 'ASC']]
         });
         const collegeList = uniqueColleges.map(u => u.college_institute);
-        
+
         res.render('pages/admin/users', {
             title: 'إدارة المستخدمين',
             path: '/admin/users',
@@ -57,20 +73,18 @@ exports.show = async (req, res) => {
         const user = await User.findByPk(req.params.id, {
             include: [{ model: Role }]
         });
-        
+
         if (!user) {
             req.flash('error', 'المستخدم غير موجود.');
             return res.redirect('/admin/users');
         }
 
-        // Fetch user's job applications
         const applications = await Application.findAll({
             where: { user_id: user.id },
             include: [{ model: Job, as: 'job' }],
             order: [['createdAt', 'DESC']]
         });
 
-        // Fetch user's employment outcomes (surveys)
         const outcomes = await EmploymentOutcome.findAll({
             where: { user_id: user.id },
             include: [{ model: Job, as: 'job' }],
@@ -93,8 +107,16 @@ exports.show = async (req, res) => {
 
 exports.banUser = async (req, res) => {
     try {
-        const user = await User.findByPk(req.params.id);
+        const user = await User.findByPk(req.params.id, { include: [{ model: Role }] });
         if (user) {
+            if (req.user && req.user.id === user.id) {
+                req.flash('error', 'لا يمكنك حظر حسابك الشخصي.');
+                return res.redirect('/admin/users');
+            }
+            if (user.Role && user.Role.name === 'super_admin') {
+                req.flash('error', 'لا يمكن حظر حساب المدير العام.');
+                return res.redirect('/admin/users');
+            }
             user.is_banned = !user.is_banned;
             await user.save();
             req.flash('success', user.is_banned ? 'تم حظر المستخدم بنجاح.' : 'تم رفع الحظر عن المستخدم بنجاح.');
@@ -107,3 +129,59 @@ exports.banUser = async (req, res) => {
     }
 };
 
+exports.deleteUser = async (req, res) => {
+    const t = await sequelize.transaction();
+    try {
+        const targetId = req.params.id;
+        const user = await User.findByPk(targetId, {
+            include: [{ model: Role }],
+            transaction: t
+        });
+
+        if (!user) {
+            await t.rollback();
+            req.flash('error', 'المستخدم غير موجود.');
+            return res.redirect('/admin/users');
+        }
+
+        if (req.user && req.user.id === user.id) {
+            await t.rollback();
+            req.flash('error', 'لا يمكنك حذف حسابك الشخصي أثناء تسجيل الدخول.');
+            return res.redirect('/admin/users');
+        }
+
+        if (user.Role && user.Role.name === 'super_admin') {
+            await t.rollback();
+            req.flash('error', 'لا يمكن حذف حساب المدير العام.');
+            return res.redirect('/admin/users');
+        }
+
+        // Clear foreign key references safely inside transaction
+        await Job.update({ posted_by: null }, { where: { posted_by: targetId }, transaction: t });
+        await Job.update({ approved_by: null }, { where: { approved_by: targetId }, transaction: t });
+        await Application.update({ reviewed_by: null }, { where: { reviewed_by: targetId }, transaction: t });
+        await TelegramChannel.update({ added_by: null }, { where: { added_by: targetId }, transaction: t });
+        await Setting.update({ user_id: null }, { where: { user_id: targetId }, transaction: t });
+
+        // Delete dependent user-owned records in child-first order
+        await JobContactUnlock.destroy({ where: { user_id: targetId }, transaction: t });
+        await EmploymentOutcome.destroy({ where: { user_id: targetId }, transaction: t });
+        await Application.destroy({ where: { user_id: targetId }, transaction: t });
+        await Notification.destroy({ where: { user_id: targetId }, transaction: t });
+        await Report.destroy({ where: { user_id: targetId }, transaction: t });
+        await AuditLog.destroy({ where: { user_id: targetId }, transaction: t });
+        await SavedJob.destroy({ where: { user_id: targetId }, transaction: t });
+        await ViewedJob.destroy({ where: { user_id: targetId }, transaction: t });
+
+        await user.destroy({ transaction: t });
+        await t.commit();
+
+        req.flash('success', `تم حذف حساب المستخدم (${user.full_name}) نهائياً من النظام.`);
+        res.redirect('/admin/users');
+    } catch (error) {
+        await t.rollback();
+        console.error('Delete User Error:', error);
+        req.flash('error', 'حدث خطأ أثناء حذف المستخدم.');
+        res.redirect('/admin/users');
+    }
+};

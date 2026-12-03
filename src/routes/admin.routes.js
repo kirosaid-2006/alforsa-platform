@@ -38,6 +38,7 @@ router.get('/analytics', hasPermission('analytics.view'), analyticsController.in
 router.get('/users', hasPermission('users.view'), usersController.index);
 router.get('/users/:id', hasPermission('users.view'), usersController.show);
 router.post('/users/:id/toggle-ban', hasPermission('users.manage'), usersController.banUser);
+router.post('/users/:id/delete', hasPermission('users.manage'), usersController.deleteUser);
 
 // Telegram Channels Management
 router.get('/telegram', hasPermission('telegram.manage'), telegramController.index);

@@ -1,16 +1,67 @@
 <% const currentPath = typeof path !== 'undefined' ? path : ''; %>
+<% const safeFirstName = (locals.user && user.full_name) ? user.full_name.trim().split(/\s+/)[0] : 'مستخدم'; %>
 <style>
+    .f-header-nav {
+        background: #0e3a47;
+        border-bottom: 2px solid #061d24;
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+        box-shadow: 0 3px 14px rgba(0, 0, 0, 0.14);
+    }
+    .f-navbar-inner {
+        min-height: 52px;
+        padding: 0.3rem 1rem;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.6rem;
+    }
+    .f-brand {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 1.4rem;
+        font-weight: 900;
+        text-decoration: none;
+        flex-shrink: 0;
+    }
+    .f-brand img {
+        height: 34px;
+        width: 34px;
+        object-fit: contain;
+        border-radius: 50%;
+        background: #ffffff;
+        padding: 2px;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+    }
+    .f-brand span {
+        color: #ffffff;
+        font-family: 'Cairo', sans-serif;
+    }
+    .f-nav-desktop {
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+    }
+    .f-nav-auth {
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+    }
     .f-header-nav a.f-nav-item {
-        color: rgba(255, 255, 255, 0.9);
+        color: rgba(255, 255, 255, 0.92);
         font-weight: 700;
-        padding: 0.45rem 0.95rem;
-        border-radius: 10px;
+        font-size: 0.9rem;
+        padding: 0.35rem 0.72rem;
+        border-radius: 8px;
         text-decoration: none;
         border: 1px solid transparent;
-        transition: all 0.18s ease;
+        transition: all 0.16s ease;
+        white-space: nowrap;
         display: inline-flex;
         align-items: center;
-        gap: 6px;
+        justify-content: center;
     }
     .f-header-nav a.f-nav-item:hover {
         color: #fbbf24;
@@ -21,83 +72,138 @@
         color: #fbbf24 !important;
         background: rgba(245, 158, 11, 0.22) !important;
         border-color: rgba(251, 191, 36, 0.65) !important;
-        box-shadow: 0 2px 12px rgba(245, 158, 11, 0.25);
+        box-shadow: 0 2px 8px rgba(245, 158, 11, 0.22);
     }
     .f-header-nav a.f-nav-cta {
         color: #ffffff !important;
         font-weight: 800;
+        font-size: 0.86rem;
         display: inline-flex;
         align-items: center;
-        gap: 6px;
+        justify-content: center;
         background: #ea580c;
-        padding: 0.45rem 1.1rem;
+        padding: 0.36rem 0.85rem;
         border-radius: 9999px;
         text-decoration: none;
-        box-shadow: 0 4px 12px rgba(234, 88, 12, 0.3);
-        transition: all 0.18s ease;
-        border: 2px solid transparent;
+        box-shadow: 0 2px 8px rgba(234, 88, 12, 0.28);
+        transition: all 0.16s ease;
+        border: 1.5px solid transparent;
+        white-space: nowrap;
     }
     .f-header-nav a.f-nav-cta:hover {
         background: #c2410c;
-        transform: translateY(-1px);
     }
     .f-header-nav a.f-nav-cta.active,
     .f-header-nav a.f-nav-cta:active {
         background: #f59e0b !important;
         color: #0e3a47 !important;
         border-color: #ffffff !important;
-        box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.45);
     }
     .f-header-nav a.f-nav-btn {
-        background: rgba(255, 255, 255, 0.15);
+        background: rgba(255, 255, 255, 0.14);
         color: #ffffff !important;
-        border: 1px solid rgba(255, 255, 255, 0.3);
-        padding: 0.4rem 1rem;
+        border: 1px solid rgba(255, 255, 255, 0.28);
+        padding: 0.32rem 0.72rem;
         border-radius: 8px;
         font-weight: 700;
+        font-size: 0.85rem;
         text-decoration: none;
-        transition: all 0.18s ease;
+        transition: all 0.16s ease;
+        white-space: nowrap;
     }
     .f-header-nav a.f-nav-btn:hover {
-        background: rgba(255, 255, 255, 0.25);
+        background: rgba(255, 255, 255, 0.24);
     }
     .f-header-nav a.f-nav-btn.active,
     .f-header-nav a.f-nav-btn:active {
         background: #f59e0b !important;
         color: #0e3a47 !important;
         border-color: #fbbf24 !important;
-        box-shadow: 0 2px 12px rgba(245, 158, 11, 0.35);
+    }
+    .f-mobile-controls {
+        display: none;
+        align-items: center;
+        gap: 0.45rem;
+    }
+    .f-menu-toggle {
+        background: rgba(255, 255, 255, 0.14);
+        border: 1px solid rgba(255, 255, 255, 0.3);
+        color: #ffffff;
+        width: 36px;
+        height: 36px;
+        border-radius: 8px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.2rem;
+        cursor: pointer;
+        padding: 0;
+    }
+    .f-mobile-drawer {
+        display: none;
+        padding: 0.55rem 0.9rem 0.75rem;
+        border-top: 1px solid rgba(255, 255, 255, 0.12);
+        background: #0a2e38;
+    }
+    .f-mobile-drawer.open {
+        display: block;
+    }
+    .f-mobile-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 0.45rem;
+    }
+    .f-mobile-grid a {
+        text-align: center;
+        font-size: 0.86rem !important;
+        padding: 0.42rem 0.5rem !important;
+    }
+    .f-mobile-grid .f-span-2 {
+        grid-column: span 2;
+    }
+    @media (max-width: 840px) {
+        .f-nav-desktop,
+        .f-nav-auth {
+            display: none !important;
+        }
+        .f-mobile-controls {
+            display: flex !important;
+        }
+        .f-navbar-inner {
+            min-height: 48px;
+            padding: 0.25rem 0.75rem;
+        }
+        .f-brand {
+            font-size: 1.25rem;
+        }
+        .f-brand img {
+            height: 30px;
+            width: 30px;
+        }
     }
 </style>
 
-<header class="f-header-nav" style="background: #0e3a47; border-bottom: 2px solid #061d24; position: sticky; top: 0; z-index: 1000; box-shadow: 0 4px 20px rgba(0,0,0,0.15);">
-    <!-- Top Decorative Accent Line -->
-    <div style="height: 3px; background: linear-gradient(90deg, #ea580c 0%, #f97316 50%, #0284c7 100%);"></div>
+<header class="f-header-nav">
+    <div style="height: 2px; background: linear-gradient(90deg, #ea580c 0%, #f97316 50%, #0284c7 100%);"></div>
 
-    <div class="container navbar" style="min-height: 72px; height: auto; padding-top: 0.5rem; padding-bottom: 0.5rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
-        <!-- Logo -->
-        <a href="/" class="nav-brand" style="display: flex; align-items: center; gap: 10px; font-size: 1.9rem; font-weight: 900; text-decoration: none;">
-            <img src="/images/logo.png" alt="شعار فرصة" style="height: 48px; width: 48px; object-fit: contain; border-radius: 50%; background: #ffffff; padding: 2px; box-shadow: 0 2px 8px rgba(0,0,0,0.25); display: inline-block;">
-            <span style="color: #ffffff; font-weight: 900; font-family: 'Cairo', sans-serif; text-shadow: 0 2px 4px rgba(0,0,0,0.2);">فرصة</span>
+    <div class="container f-navbar-inner">
+        <a href="/" class="f-brand">
+            <img src="/images/logo.png" alt="شعار فرصة">
+            <span>فرصة</span>
         </a>
-        
-        <!-- Navigation Links -->
-        <nav class="nav-links" style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
+
+        <!-- Desktop Compact Navigation -->
+        <nav class="f-nav-desktop">
             <a href="/" data-nav-link class="f-nav-item <%= currentPath === '/' ? 'active' : '' %>">الرئيسية</a>
             <a href="/jobs" data-nav-link class="f-nav-item <%= currentPath === '/jobs' ? 'active' : '' %>">تصفح الوظائف</a>
-            <a href="/jobs/quick-submit" data-nav-link class="f-nav-cta <%= currentPath === '/jobs/quick-submit' ? 'active' : '' %>">
-                أعلن عن وظيفة مجاناً
-            </a>
+            <a href="/jobs/quick-submit" data-nav-link class="f-nav-cta <%= currentPath === '/jobs/quick-submit' ? 'active' : '' %>">أعلن عن وظيفة</a>
             <a href="/about" data-nav-link class="f-nav-item <%= currentPath === '/about' ? 'active' : '' %>">عن المنصة</a>
         </nav>
 
-        <!-- Auth Section -->
-        <div class="nav-auth" style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+        <!-- Desktop Auth -->
+        <div class="f-nav-auth">
             <% if (locals.user) { %>
-                <span style="color: rgba(255,255,255,0.9); font-weight: 600;">
-                    مرحباً، <%= user.full_name.split(' ')[0] %>
-                </span>
-                
+                <span style="color: rgba(255,255,255,0.85); font-size: 0.84rem; font-weight: 600;">مرحباً، <%= safeFirstName %></span>
                 <% if (user.Role && (user.Role.name === 'admin' || user.Role.name === 'super_admin' || user.Role.name === 'moderator')) { %>
                     <a href="/admin" data-nav-link class="f-nav-btn <%= currentPath.startsWith('/admin') ? 'active' : '' %>">لوحة الإدارة</a>
                 <% } else if (user.Role && user.Role.name === 'employer') { %>
@@ -105,21 +211,60 @@
                 <% } else { %>
                     <a href="/user/dashboard" data-nav-link class="f-nav-btn <%= currentPath.startsWith('/user') ? 'active' : '' %>">حسابي</a>
                 <% } %>
-                
-                <a href="/auth/logout" style="color: #fca5a5; font-weight: 700; text-decoration: none; font-size: 0.9rem; padding: 0.35rem 0.65rem;">تسجيل الخروج</a>
+                <a href="/auth/logout" style="color: #fca5a5; font-weight: 700; text-decoration: none; font-size: 0.84rem; padding: 0.25rem 0.45rem;">خروج</a>
             <% } else { %>
                 <a href="/auth/login" data-nav-link class="f-nav-item <%= currentPath === '/login' || currentPath === '/auth/login' ? 'active' : '' %>">دخول</a>
                 <a href="/auth/register" data-nav-link class="f-nav-btn <%= currentPath === '/register' || currentPath === '/auth/register' ? 'active' : '' %>" style="<%= (currentPath === '/register' || currentPath === '/auth/register') ? '' : 'background: #ffffff; color: #0e3a47 !important;' %>">حساب جديد</a>
             <% } %>
+        </div>
+
+        <!-- Mobile Ultra-Compact Controls -->
+        <div class="f-mobile-controls">
+            <% if (locals.user) { %>
+                <% if (user.Role && (user.Role.name === 'admin' || user.Role.name === 'super_admin' || user.Role.name === 'moderator')) { %>
+                    <a href="/admin" data-nav-link class="f-nav-btn <%= currentPath.startsWith('/admin') ? 'active' : '' %>">الإدارة</a>
+                <% } else if (user.Role && user.Role.name === 'employer') { %>
+                    <a href="/employer" data-nav-link class="f-nav-btn <%= currentPath.startsWith('/employer') ? 'active' : '' %>">الشركة</a>
+                <% } else { %>
+                    <a href="/user/dashboard" data-nav-link class="f-nav-btn <%= currentPath.startsWith('/user') ? 'active' : '' %>">حسابي</a>
+                <% } %>
+            <% } else { %>
+                <a href="/auth/login" data-nav-link class="f-nav-btn <%= currentPath === '/login' || currentPath === '/auth/login' ? 'active' : '' %>">دخول</a>
+            <% } %>
+            <button type="button" id="f-nav-toggle" class="f-menu-toggle" aria-label="القائمة" aria-expanded="false">☰</button>
+        </div>
+    </div>
+
+    <!-- Collapsible Mobile Menu Drawer -->
+    <div id="f-mobile-drawer" class="f-mobile-drawer">
+        <div class="f-mobile-grid">
+            <a href="/" data-nav-link class="f-nav-item <%= currentPath === '/' ? 'active' : '' %>">الرئيسية</a>
+            <a href="/jobs" data-nav-link class="f-nav-item <%= currentPath === '/jobs' ? 'active' : '' %>">الوظائف</a>
+            <a href="/about" data-nav-link class="f-nav-item <%= currentPath === '/about' ? 'active' : '' %>">عن المنصة</a>
+            <% if (locals.user) { %>
+                <a href="/auth/logout" class="f-nav-item" style="color: #fca5a5;">تسجيل الخروج</a>
+            <% } else { %>
+                <a href="/auth/register" data-nav-link class="f-nav-btn <%= currentPath === '/register' || currentPath === '/auth/register' ? 'active' : '' %>">حساب جديد</a>
+            <% } %>
+            <a href="/jobs/quick-submit" data-nav-link class="f-nav-cta f-span-2 <%= currentPath === '/jobs/quick-submit' ? 'active' : '' %>">أعلن عن وظيفة مجاناً</a>
         </div>
     </div>
 </header>
 
 <script>
 document.addEventListener('DOMContentLoaded', () => {
+    const toggleBtn = document.getElementById('f-nav-toggle');
+    const drawer = document.getElementById('f-mobile-drawer');
+    if (toggleBtn && drawer) {
+        toggleBtn.addEventListener('click', () => {
+            const isOpen = drawer.classList.toggle('open');
+            toggleBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+            toggleBtn.textContent = isOpen ? '✕' : '☰';
+        });
+    }
+
     const navLinks = document.querySelectorAll('.f-header-nav [data-nav-link]');
     const locPath = window.location.pathname;
-    // Ensure active state matches URL even if controller omitted path
     if (!document.querySelector('.f-header-nav [data-nav-link].active')) {
         navLinks.forEach(link => {
             const href = link.getAttribute('href');
@@ -127,7 +272,6 @@ document.addEventListener('DOMContentLoaded', () => {
             else if (href !== '/' && (locPath === href || locPath.startsWith(href + '/'))) link.classList.add('active');
         });
     }
-    // Instant color highlight when clicking any navbar button
     navLinks.forEach(link => {
         link.addEventListener('click', () => {
             navLinks.forEach(el => el.classList.remove('active'));

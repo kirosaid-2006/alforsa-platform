@@ -85,10 +85,15 @@
                                             <a href="/admin/users/<%= u.id %>" class="btn btn-outline" style="padding: 0.25rem 0.75rem; font-size: 0.85rem; border-color: var(--primary); color: var(--primary);">
                                                 عرض الملف 👁️
                                             </a>
-                                            <% if (user.id !== u.id && u.Role && u.Role.name !== 'super_admin') { %>
+                                            <% if (user.id !== u.id && (!u.Role || u.Role.name !== 'super_admin')) { %>
                                                 <form action="/admin/users/<%= u.id %>/toggle-ban" method="POST" style="margin: 0;">
                                                     <button type="submit" class="btn <%= u.is_banned ? 'btn-success' : 'btn-danger' %>" style="padding: 0.25rem 0.75rem; font-size: 0.85rem;">
                                                         <%= u.is_banned ? 'رفع الحظر' : 'حظر' %>
+                                                    </button>
+                                                </form>
+                                                <form action="/admin/users/<%= u.id %>/delete" method="POST" style="margin: 0;" onsubmit="return confirm('هل أنت متأكد من حذف هذا الحساب نهائياً؟ لا يمكن التراجع عن هذا الإجراء!');">
+                                                    <button type="submit" class="btn btn-outline" style="padding: 0.25rem 0.75rem; font-size: 0.85rem; border-color: var(--danger); color: var(--danger) !important;">
+                                                        حذف 🗑️
                                                     </button>
                                                 </form>
                                             <% } %>
