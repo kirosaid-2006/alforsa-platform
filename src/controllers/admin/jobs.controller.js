@@ -1,5 +1,6 @@
 const { Job, Category, Governorate } = require('../../models');
 const { getActiveCategories, getAllGovernorates } = require('../../utils/lookupCache');
+const { resolveUploadedFileUrl } = require('../../services/storage.service');
 
 const ADMIN_JOBS_PER_PAGE = 20;
 
@@ -118,6 +119,7 @@ exports.store = async (req, res) => {
         
         const { salary_min, salary_max } = parseSalaryRange(req.body);
         const slug = title.toLowerCase().replace(/[^a-z0-9\u0600-\u06FF]+/g, '-') + '-' + Date.now();
+        const imageUrl = await resolveUploadedFileUrl(req.file, 'jobs');
 
         await Job.create({
             title,
@@ -132,7 +134,7 @@ exports.store = async (req, res) => {
             working_hours: working_hours || null,
             contact_phone,
             contact_whatsapp: contact_whatsapp || null,
-            image_url: (req.file && req.file.filename) ? `/uploads/jobs/${req.file.filename}` : null,
+            image_url: imageUrl,
             status: 'published', // Admin posts are published immediately
             published_at: new Date(),
             approved_at: new Date(),
@@ -327,8 +329,11 @@ exports.update = async (req, res) => {
         job.working_hours = working_hours || null;
         job.status = status || job.status;
 
-        if (req.file && req.file.filename) {
-            job.image_url = `/uploads/jobs/${req.file.filename}`;
+        if (req.file) {
+            const uploadedUrl = await resolveUploadedFileUrl(req.file, 'jobs');
+            if (uploadedUrl) {
+                job.image_url = uploadedUrl;
+            }
         }
 
         await job.save();

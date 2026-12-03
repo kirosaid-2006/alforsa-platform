@@ -6,10 +6,14 @@ const pgSession = require('connect-pg-simple')(session);
 const flash = require('connect-flash');
 const expressLayouts = require('express-ejs-layouts');
 const methodOverride = require('method-override');
+const crypto = require('crypto');
 const { Pool } = require('pg');
 
 const { sequelize } = require('./models');
 const routes = require('./routes');
+const { securityHeaders } = require('./middlewares/security');
+const startOutcomeSurveyJob = require('./jobs/outcomeSurvey.job');
+const startExpireJobsJob = require('./jobs/expireJobs.job');
 
 const app = express();
 
@@ -23,13 +27,44 @@ app.use(expressLayouts);
 app.set('layout', 'layouts/main');
 
 // Middlewares
+app.disable('x-powered-by');
 app.set('trust proxy', 1);
+app.use(securityHeaders);
 app.use(express.static(path.join(__dirname, '../public'), {
     maxAge: '7d'
 }));
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
 app.use(methodOverride('_method'));
+
+// Protected Vercel Cron endpoint (runs maintenance jobs only; Telegram remains separate)
+app.get('/api/cron/daily', async (req, res) => {
+    const cronSecret = (process.env.CRON_SECRET || '').trim();
+    if (!cronSecret) {
+        return res.status(503).json({ error: 'CRON_SECRET is not configured' });
+    }
+
+    const expected = Buffer.from(`Bearer ${cronSecret}`);
+    const received = Buffer.from(String(req.headers.authorization || ''));
+    if (expected.length !== received.length || !crypto.timingSafeEqual(expected, received)) {
+        return res.status(401).json({ error: 'Unauthorized' });
+    }
+
+    try {
+        const [expireResult, surveyResult] = await Promise.all([
+            startExpireJobsJob.run(),
+            startOutcomeSurveyJob.run()
+        ]);
+        return res.json({
+            ok: true,
+            expired: expireResult,
+            surveys: surveyResult
+        });
+    } catch (error) {
+        console.error('❌ [CRON Endpoint] Error:', error);
+        return res.status(500).json({ error: 'Cron execution failed' });
+    }
+});
 
 // Session Store Setup: استخدام Supabase PostgreSQL لحفظ الجلسات بأمان في Vercel Serverless
 let sessionStore;
@@ -115,8 +150,6 @@ app.use((err, req, res, next) => {
 });
 
 // Cron Jobs
-const startOutcomeSurveyJob = require('./jobs/outcomeSurvey.job');
-const startExpireJobsJob = require('./jobs/expireJobs.job');
 const telegramPullJob = require('./jobs/telegramPull.job');
 const runSeeders = require('./seeders');
 

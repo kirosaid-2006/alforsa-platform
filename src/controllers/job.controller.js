@@ -1,6 +1,7 @@
 const { Job, Application, JobContactUnlock, ViewedJob, Category, Governorate, Report, sequelize } = require('../models');
 const { Op } = require('sequelize');
 const { getActiveCategories, getAllGovernorates } = require('../utils/lookupCache');
+const { resolveUploadedFileUrl } = require('../services/storage.service');
 
 const JOBS_PER_PAGE = 8;
 
@@ -262,6 +263,8 @@ exports.quickSubmit = async (req, res) => {
             ? description.trim()
             : `تطلب شركة/مصنع (${company_name}) شغل وظيفة (${title}). للمزيد والتواصل المباشر مع مسؤول التوظيف عبر الهاتف والواتساب الموضحين.`;
 
+        const imageUrl = await resolveUploadedFileUrl(req.file, 'jobs');
+
         await Job.create({
             title: title.trim(),
             slug,
@@ -272,7 +275,7 @@ exports.quickSubmit = async (req, res) => {
             contact_phone: contact_phone.trim(),
             contact_whatsapp: contact_whatsapp ? contact_whatsapp.trim() : contact_phone.trim(),
             contact_info: `الهاتف: ${contact_phone.trim()}` + (contact_whatsapp ? ` | واتساب: ${contact_whatsapp.trim()}` : ''),
-            image_url: (req.file && req.file.filename) ? `/uploads/jobs/${req.file.filename}` : null,
+            image_url: imageUrl,
             status: 'pending',
             source: 'web'
         });

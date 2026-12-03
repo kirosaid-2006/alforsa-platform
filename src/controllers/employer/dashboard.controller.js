@@ -1,5 +1,6 @@
 const { Job } = require('../../models');
 const { getAllGovernorates, getActiveCategories } = require('../../utils/lookupCache');
+const { resolveUploadedFileUrl } = require('../../services/storage.service');
 
 exports.index = async (req, res) => {
     try {
@@ -55,6 +56,8 @@ exports.postJob = async (req, res) => {
             contact_phone, contact_whatsapp, contact_info
         } = req.body;
 
+        const imageUrl = await resolveUploadedFileUrl(req.file, 'jobs');
+
         // Create the job as 'pending'
         await Job.create({
             title,
@@ -73,7 +76,7 @@ exports.postJob = async (req, res) => {
             contact_phone,
             contact_whatsapp,
             contact_info,
-            image_url: (req.file && req.file.filename) ? `/uploads/jobs/${req.file.filename}` : null,
+            image_url: imageUrl,
             posted_by: req.user.id,
             status: 'pending',
             source: 'web'

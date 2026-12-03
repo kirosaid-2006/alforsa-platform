@@ -1,6 +1,7 @@
 const { User, Role, sequelize } = require('../models');
 const { Op } = require('sequelize');
 const { getAllGovernorates, getActiveCategories } = require('../utils/lookupCache');
+const { resolveUploadedFileUrl } = require('../services/storage.service');
 
 exports.showRegister = async (req, res) => {
     try {
@@ -129,6 +130,8 @@ exports.register = async (req, res) => {
             return res.redirect('/auth/register');
         }
 
+        const cvUrl = await resolveUploadedFileUrl(req.file, 'cvs');
+
         // Create User
         const newUser = await User.create({
             full_name,
@@ -149,7 +152,7 @@ exports.register = async (req, res) => {
             employment_status,
             experience_level,
             last_job_title: last_job_title ? String(last_job_title).trim() : null,
-            cv_url: (req.file && req.file.filename) ? `/uploads/cvs/${req.file.filename}` : null,
+            cv_url: cvUrl,
             role_id: userRole.id,
             consent_save_data: consent_save_data === 'on' || consent_save_data === 'true' || consent_save_data === true,
             consent_disclaimer: consent_disclaimer === 'on' || consent_disclaimer === 'true' || consent_disclaimer === true,
