@@ -1,12 +1,217 @@
 <!-- Jobs Page -->
+<style>
+    .f-jobs-filter-box {
+        background: rgba(255, 255, 255, 0.96);
+        border: 1px solid var(--border);
+        padding: 1rem;
+        margin-bottom: 1.5rem;
+        border-radius: 14px;
+        box-shadow: 0 4px 16px rgba(14, 58, 71, 0.06);
+        position: static;
+    }
+    .f-jobs-filter-form {
+        display: flex;
+        gap: 0.6rem;
+        flex-wrap: wrap;
+        align-items: center;
+    }
+    .f-jobs-filter-form .form-control {
+        height: 42px;
+        margin-bottom: 0;
+        border-radius: 10px;
+        background: #ffffff;
+        font-size: 0.9rem;
+    }
+    .f-jobs-grid-3 {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 1rem;
+    }
+    .f-job-card-3 {
+        flex-direction: column;
+        display: flex;
+        height: 100%;
+        min-width: 0;
+        background: rgba(255, 255, 255, 0.96);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 1.15rem;
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+        box-shadow: 0 4px 12px rgba(14, 58, 71, 0.05);
+        margin-bottom: 0 !important;
+    }
+    .f-job-card-3:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 10px 24px rgba(14, 58, 71, 0.1);
+    }
+    .f-job-card-top {
+        display: flex;
+        gap: 0.75rem;
+        align-items: center;
+        margin-bottom: 0.75rem;
+    }
+    .f-job-card-logo {
+        width: 44px;
+        height: 44px;
+        font-size: 1.25rem;
+        background: #ecfeff;
+        color: #0891b2;
+        border: 1px solid #cff4fc;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 800;
+        flex-shrink: 0;
+    }
+    .f-job-card-title {
+        font-size: 1.02rem;
+        font-weight: 700;
+        color: #0e3a47;
+        margin-bottom: 0.25rem;
+        display: block;
+        text-decoration: none;
+        line-height: 1.35;
+        word-break: break-word;
+    }
+    .f-job-card-company {
+        font-size: 0.84rem;
+        color: #475569;
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+        flex-wrap: wrap;
+        line-height: 1.35;
+    }
+    .f-job-card-meta {
+        margin-bottom: 0.85rem;
+        gap: 0.35rem;
+        flex-wrap: wrap;
+        display: flex;
+        align-items: center;
+    }
+    .f-job-card-actions {
+        margin-top: auto;
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.5rem;
+        border-top: 1px solid #f1f5f9;
+        padding-top: 0.75rem;
+    }
+    .f-job-card-salary {
+        text-align: center;
+        color: #059669;
+        font-weight: 700;
+        font-size: 0.9rem;
+    }
+    .f-job-card-btn {
+        padding: 0.5rem 0.65rem;
+        text-align: center;
+        font-weight: 700;
+        border-radius: 9px;
+        font-size: 0.88rem;
+    }
+    @media (max-width: 768px) {
+        .f-jobs-filter-box {
+            padding: 0.75rem;
+            margin-bottom: 1rem;
+            border-radius: 12px;
+        }
+        .f-jobs-filter-form {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 0.45rem;
+        }
+        .f-jobs-filter-form input[name="q"],
+        .f-jobs-filter-form .f-filter-actions {
+            grid-column: span 2;
+            min-width: 0 !important;
+        }
+        .f-jobs-filter-form .form-control {
+            height: 38px;
+            font-size: 0.82rem;
+            min-width: 0 !important;
+            padding: 0.35rem 0.5rem;
+        }
+        .f-jobs-filter-form .btn {
+            height: 38px !important;
+            font-size: 0.86rem !important;
+        }
+        .f-jobs-grid-3 {
+            grid-template-columns: repeat(3, 1fr);
+            gap: 0.45rem;
+        }
+        .f-job-card-3 {
+            padding: 0.6rem 0.38rem !important;
+            border-radius: 12px !important;
+        }
+        .f-job-card-top {
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            gap: 0.35rem;
+            margin-bottom: 0.45rem;
+        }
+        .f-job-card-logo {
+            width: 34px;
+            height: 34px;
+            font-size: 1rem;
+            border-radius: 9px;
+        }
+        .f-job-card-title {
+            font-size: 0.76rem !important;
+            line-height: 1.28;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        .f-job-card-company {
+            justify-content: center;
+            font-size: 0.66rem !important;
+            gap: 0.2rem;
+        }
+        .f-job-card-meta {
+            justify-content: center;
+            margin-bottom: 0.45rem;
+            gap: 0.2rem;
+        }
+        .f-job-card-meta .badge {
+            font-size: 0.6rem !important;
+            padding: 0.12rem 0.35rem !important;
+            max-width: 100%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .f-job-card-meta .f-hide-mobile-badge {
+            display: none !important;
+        }
+        .f-job-card-actions {
+            padding-top: 0.45rem;
+            gap: 0.35rem;
+        }
+        .f-job-card-salary {
+            font-size: 0.68rem !important;
+            line-height: 1.2;
+        }
+        .f-job-card-btn {
+            padding: 0.38rem 0.2rem !important;
+            font-size: 0.7rem !important;
+            border-radius: 7px !important;
+        }
+    }
+</style>
+
 <div style="max-width: 1200px; margin: 0 auto;">
 
-    <!-- Compact Navbar Filter with Glassmorphism -->
-    <div style="background: rgba(255, 255, 255, 0.94); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.8); padding: 1.25rem; margin-bottom: 2rem; position: sticky; top: 75px; z-index: 40; border-radius: 18px; box-shadow: 0 10px 30px -5px rgba(14, 58, 71, 0.08);">
-        <form action="/jobs" method="GET" style="display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center;">
-            <input type="text" name="q" class="form-control" style="flex: 2; min-width: 200px; height: 48px; margin-bottom: 0; border-radius: 10px; background: #ffffff;" placeholder="بحث: مهندس، محاسب، فني..." value="<%= typeof query !== 'undefined' ? query.q : '' %>">
+    <!-- Static Search & Filter Box (does NOT follow scroll) -->
+    <div class="f-jobs-filter-box">
+        <form action="/jobs" method="GET" class="f-jobs-filter-form">
+            <input type="text" name="q" class="form-control" style="flex: 2; min-width: 200px;" placeholder="بحث: مهندس، محاسب، فني..." value="<%= typeof query !== 'undefined' ? query.q : '' %>">
             
-            <select name="cat" class="form-control" style="flex: 1; min-width: 140px; height: 48px; margin-bottom: 0; border-radius: 10px; background: #ffffff;">
+            <select name="cat" class="form-control" style="flex: 1; min-width: 135px;">
                 <option value="">كل التخصصات</option>
                 <% if (locals.categories) { %>
                     <% categories.forEach(category => { %>
@@ -15,7 +220,7 @@
                 <% } %>
             </select>
 
-            <select name="gov" class="form-control" style="flex: 1; min-width: 140px; height: 48px; margin-bottom: 0; border-radius: 10px; background: #ffffff;">
+            <select name="gov" class="form-control" style="flex: 1; min-width: 135px;">
                 <option value="">كل المحافظات</option>
                 <% if (locals.governorates) { %>
                     <% governorates.forEach(gov => { %>
@@ -24,7 +229,7 @@
                 <% } %>
             </select>
             
-            <select name="qual" class="form-control" style="flex: 1; min-width: 130px; height: 48px; margin-bottom: 0; border-radius: 10px; background: #ffffff;">
+            <select name="qual" class="form-control" style="flex: 1; min-width: 120px;">
                 <option value="">المؤهل</option>
                 <option value="none" <%= typeof query !== 'undefined' && query.qual === 'none' ? 'selected' : '' %>>بدون مؤهل</option>
                 <option value="diploma" <%= typeof query !== 'undefined' && query.qual === 'diploma' ? 'selected' : '' %>>دبلوم / متوسط</option>
@@ -32,7 +237,7 @@
                 <option value="bachelors" <%= typeof query !== 'undefined' && query.qual === 'bachelors' ? 'selected' : '' %>>مؤهل عالي</option>
             </select>
             
-            <select name="exp" class="form-control" style="flex: 1; min-width: 120px; height: 48px; margin-bottom: 0; border-radius: 10px; background: #ffffff;">
+            <select name="exp" class="form-control" style="flex: 1; min-width: 110px;">
                 <option value="">الخبرة</option>
                 <option value="none" <%= typeof query !== 'undefined' && query.exp === 'none' ? 'selected' : '' %>>بدون خبرة</option>
                 <option value="1" <%= typeof query !== 'undefined' && query.exp === '1' ? 'selected' : '' %>>سنة+</option>
@@ -40,12 +245,12 @@
                 <option value="5" <%= typeof query !== 'undefined' && query.exp === '5' ? 'selected' : '' %>>5 سنوات+</option>
             </select>
             
-            <div style="display: flex; gap: 0.5rem; flex: 1; min-width: 140px;">
-                <button type="submit" class="btn btn-primary" style="flex: 1; height: 48px; padding: 0 1.25rem; border-radius: 10px; font-weight: 800; background: linear-gradient(135deg, #0e3a47 0%, #164e63 100%);">
+            <div class="f-filter-actions" style="display: flex; gap: 0.45rem; flex: 1; min-width: 130px;">
+                <button type="submit" class="btn btn-primary" style="flex: 1; height: 42px; padding: 0 1rem; border-radius: 10px; font-weight: 800; background: linear-gradient(135deg, #0e3a47 0%, #164e63 100%);">
                     بحث
                 </button>
                 <% if (typeof query !== 'undefined' && Object.keys(query).length > 0) { %>
-                    <a href="/jobs" class="btn btn-outline" style="height: 48px; padding: 0 1rem; border-color: var(--danger); color: var(--danger) !important; background: var(--danger-bg); border-radius: 10px;" title="إلغاء الفلاتر">✖</a>
+                    <a href="/jobs" class="btn btn-outline" style="height: 42px; padding: 0 0.85rem; border-color: var(--danger); color: var(--danger) !important; background: var(--danger-bg); border-radius: 10px;" title="إلغاء الفلاتر">✖</a>
                 <% } %>
             </div>
         </form>
@@ -53,126 +258,109 @@
 
     <!-- Main Content -->
     <div class="jobs-list">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.75rem; flex-wrap: wrap; gap: 1rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; flex-wrap: wrap; gap: 0.75rem;">
             <div>
-                <h2 style="font-size: 1.6rem; font-weight: 800; color: #0e3a47; margin-bottom: 0.25rem;">
+                <h2 style="font-size: 1.4rem; font-weight: 800; color: #0e3a47; margin-bottom: 0.2rem;">
                     <%= typeof categoryName !== 'undefined' ? 'وظائف ' + categoryName : 'أحدث الوظائف المتاحة' %>
                 </h2>
-                <p style="color: #64748b; font-size: 0.95rem; margin: 0;">فرص عمل مباشرة ومفحوصة بواسطة مكتب التوظيف</p>
+                <p style="color: #64748b; font-size: 0.88rem; margin: 0;">فرص عمل مباشرة ومفحوصة بواسطة مكتب التوظيف</p>
             </div>
-            <span style="background: rgba(255,255,255,0.85); border: 1px solid var(--border); color: #475569; font-weight: 700; padding: 0.35rem 0.85rem; border-radius: 9999px; font-size: 0.88rem;">
+            <span style="background: rgba(255,255,255,0.85); border: 1px solid var(--border); color: #475569; font-weight: 700; padding: 0.3rem 0.75rem; border-radius: 9999px; font-size: 0.84rem;">
                 <%= locals.jobs ? jobs.length : 0 %> وظيفة متاحة
             </span>
         </div>
 
         <% if (locals.jobs && jobs.length > 0) { %>
-            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1.5rem;">
+            <div class="f-jobs-grid-3">
                 <% jobs.forEach(job => { %>
-                    <div class="job-card" style="flex-direction: column; display: flex; height: 100%; background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(8px); border: 1px solid var(--border); border-radius: 16px; padding: 1.5rem; transition: all 0.25s ease; box-shadow: 0 4px 14px rgba(14, 58, 71, 0.05);">
-                        <div style="display: flex; gap: 1rem; align-items: center; margin-bottom: 1rem;">
-                            <div class="job-logo" style="width: 52px; height: 52px; font-size: 1.5rem; background: #ecfeff; color: #0891b2; border: 1px solid #cff4fc; border-radius: 12px;">
+                    <div class="job-card f-job-card-3">
+                        <div class="f-job-card-top">
+                            <div class="f-job-card-logo">
                                 <%= job.company_name ? job.company_name.substring(0, 1) : 'ش' %>
                             </div>
-                            <div class="job-content" style="flex: 1; min-width: 0;">
-                                <a href="/jobs/<%= job.slug %>" class="job-title" style="font-size: 1.15rem; font-weight: 800; color: #0e3a47; margin-bottom: 0.35rem; display: block; text-decoration: none;"><%= job.title %></a>
-                                <div class="job-company" style="font-size: 0.9rem; color: #475569; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
-                                    <span>🏛️ <strong><%= job.company_name %></strong></span>
+                            <div style="flex: 1; min-width: 0;">
+                                <a href="/jobs/<%= job.slug %>" class="f-job-card-title"><%= job.title %></a>
+                                <div class="f-job-card-company">
+                                    <span>🏛️ <%= job.company_name %></span>
                                     <% if (job.governorate) { %>
-                                        <span style="color: #64748b;">📍 <%= job.governorate.name %> <% if (job.city) { %> - <%= job.city %> <% } %></span>
+                                        <span style="color: #64748b;">📍 <%= job.governorate.name %><% if (job.city) { %> - <%= job.city %><% } %></span>
                                     <% } %>
                                 </div>
                             </div>
                         </div>
                         
-                        <div class="job-meta" style="margin-bottom: 1.25rem; gap: 0.5rem; flex-wrap: wrap; display: flex; align-items: center;">
+                        <div class="f-job-card-meta">
                             <% if (job.category) { %>
-                                <span class="badge" style="background: #e0f2fe; color: #0369a1; font-weight: 700; border: 1px solid #bae6fd;">
+                                <span class="badge" style="background: #e0f2fe; color: #0369a1; font-weight: 600; border: 1px solid #bae6fd;">
                                     🗂️ <%= job.category.name %>
                                 </span>
                             <% } %>
                             <% if (job.qualification === 'none') { %>
-                                <span class="badge badge-warning">بدون مؤهل</span>
+                                <span class="badge badge-warning f-hide-mobile-badge">بدون مؤهل</span>
                             <% } %>
-                            <span class="badge" style="background: #f8fafc; border: 1px solid #e2e8f0; color: #64748b;">
+                            <span class="badge f-hide-mobile-badge" style="background: #f8fafc; border: 1px solid #e2e8f0; color: #64748b;">
                                 🕒 <%= new Date(job.published_at || job.createdAt).toLocaleDateString('ar-EG') %>
                             </span>
                         </div>
                         
-                        <div class="job-actions" style="margin-top: auto; display: flex; flex-direction: column; align-items: stretch; gap: 0.75rem; border-top: 1px solid #f1f5f9; padding-top: 1rem;">
-                            <div class="job-salary" style="text-align: center; color: #059669; font-weight: 800; font-size: 1.05rem;">
+                        <div class="f-job-card-actions">
+                            <div class="f-job-card-salary">
                                 💵 <% if (job.show_salary && (job.salary_min || job.salary_max)) { %>
                                     <%= job.salary_min || 0 %> - <%= job.salary_max || 'غير محدد' %> ج.م
                                 <% } else { %>
-                                    الراتب يحدد بالمقابلة
+                                    يحدد بالمقابلة
                                 <% } %>
                             </div>
-                            <a href="/jobs/<%= job.slug %>" class="btn btn-primary" style="padding: 0.65rem; text-align: center; font-weight: 800; border-radius: 10px;">التفاصيل والتقديم</a>
+                            <a href="/jobs/<%= job.slug %>" class="btn btn-primary f-job-card-btn">التفاصيل والتقديم</a>
                         </div>
                     </div>
                 <% }) %>
             </div>
             
-            <!-- Pagination stub -->
-            <div style="display: flex; justify-content: center; gap: 0.5rem; margin-top: 2rem;">
-                <a href="#" class="btn btn-outline">السابق</a>
-                <a href="#" class="btn btn-primary">1</a>
-                <a href="#" class="btn btn-outline">2</a>
-                <a href="#" class="btn btn-outline">التالي</a>
-            </div>
-            
         <% } else { %>
             <!-- Premium Redesigned Empty State -->
-            <div style="background: rgba(255, 255, 255, 0.94); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-radius: 24px; border: 1px solid rgba(255, 255, 255, 0.9); box-shadow: 0 16px 40px -10px rgba(14, 58, 71, 0.12); padding: 4.5rem 2rem; max-width: 760px; margin: 2rem auto; text-align: center;">
+            <div style="background: rgba(255, 255, 255, 0.94); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-radius: 24px; border: 1px solid rgba(255, 255, 255, 0.9); box-shadow: 0 16px 40px -10px rgba(14, 58, 71, 0.12); padding: 3.5rem 1.5rem; max-width: 760px; margin: 1.5rem auto; text-align: center;">
                 
-                <!-- Animated Visual Emblem -->
-                <div style="width: 100px; height: 100px; border-radius: 50%; background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%); border: 2px solid #bae6fd; display: inline-flex; align-items: center; justify-content: center; color: #0284c7; margin-bottom: 2rem; box-shadow: 0 8px 24px rgba(2, 132, 199, 0.15);">
-                    <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <div style="width: 84px; height: 84px; border-radius: 50%; background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%); border: 2px solid #bae6fd; display: inline-flex; align-items: center; justify-content: center; color: #0284c7; margin-bottom: 1.5rem; box-shadow: 0 8px 24px rgba(2, 132, 199, 0.15);">
+                    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                         <rect width="20" height="14" x="2" y="7" rx="2" ry="2"/>
                         <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>
                     </svg>
                 </div>
                 
-                <h3 style="font-size: 1.8rem; font-weight: 800; color: #0e3a47; margin-bottom: 0.85rem; letter-spacing: -0.015em;">
+                <h3 style="font-size: 1.5rem; font-weight: 800; color: #0e3a47; margin-bottom: 0.75rem;">
                     لا توجد وظائف معروضة حالياً
                 </h3>
                 
-                <p style="color: #475569; font-size: 1.05rem; line-height: 1.8; max-width: 560px; margin: 0 auto 2.25rem;">
+                <p style="color: #475569; font-size: 0.98rem; line-height: 1.7; max-width: 540px; margin: 0 auto 1.75rem;">
                     يقوم فريق مكتب التوظيف بكنيسة السيدة العذراء والشهيدة كاترين بمراجعة وتدقيق الفرص الجديدة مع المصانع والشركات للتأكد من مصداقيتها قبل نشرها.
                 </p>
                 
-                <!-- Action Buttons -->
-                <div style="display: flex; justify-content: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 2.5rem;">
-                    <a href="/jobs/quick-submit" class="btn" style="background: linear-gradient(135deg, #ea580c 0%, #c2410c 100%); color: white !important; font-weight: 800; padding: 0.8rem 1.85rem; border-radius: 9999px; box-shadow: 0 4px 16px rgba(234, 88, 12, 0.35); display: inline-flex; align-items: center; gap: 8px; text-decoration: none; font-size: 0.98rem;">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+                <div style="display: flex; justify-content: center; gap: 0.85rem; flex-wrap: wrap; margin-bottom: 2rem;">
+                    <a href="/jobs/quick-submit" class="btn" style="background: linear-gradient(135deg, #ea580c 0%, #c2410c 100%); color: white !important; font-weight: 800; padding: 0.75rem 1.6rem; border-radius: 9999px; box-shadow: 0 4px 16px rgba(234, 88, 12, 0.35); display: inline-flex; align-items: center; gap: 8px; text-decoration: none; font-size: 0.92rem;">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
                         أعلن عن فرصة عمل جديدة
                     </a>
                     
-                    <a href="/jobs" class="btn btn-outline" style="border-radius: 9999px; padding: 0.8rem 1.6rem; font-weight: 700; border-color: #cbd5e1; color: #334155 !important; background: #ffffff;">
+                    <a href="/jobs" class="btn btn-outline" style="border-radius: 9999px; padding: 0.75rem 1.4rem; font-weight: 700; border-color: #cbd5e1; color: #334155 !important; background: #ffffff;">
                         إعادة ضبط جميع الفلاتر
                     </a>
                 </div>
 
-                <!-- Job Seeker Callout Box -->
-                <div style="background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 16px; padding: 1.25rem 1.5rem; text-align: right; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;">
-                    <div style="display: flex; align-items: center; gap: 12px;">
-                        <div style="width: 40px; height: 40px; border-radius: 10px; background: #ecfeff; color: #0891b2; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                <div style="background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 16px; padding: 1rem 1.25rem; text-align: right; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <div style="width: 36px; height: 36px; border-radius: 10px; background: #ecfeff; color: #0891b2; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                         </div>
                         <div>
-                            <div style="font-weight: 800; color: #0e3a47; font-size: 0.95rem;">هل تبحث عن عمل؟</div>
-                            <div style="color: #64748b; font-size: 0.85rem;">سجل بياناتك ومؤهلاتك ليتواصل معك مسؤولو التوظيف فور توفر فرص تناسبك.</div>
+                            <div style="font-weight: 800; color: #0e3a47; font-size: 0.92rem;">هل تبحث عن عمل؟</div>
+                            <div style="color: #64748b; font-size: 0.82rem;">سجل بياناتك ومؤهلاتك ليتواصل معك مسؤولو التوظيف فور توفر فرص تناسبك.</div>
                         </div>
                     </div>
                     
-                    <a href="/auth/register" class="btn" style="background: #0e3a47; color: white !important; font-weight: 700; font-size: 0.88rem; padding: 0.5rem 1.2rem; border-radius: 8px;">
+                    <a href="/auth/register" class="btn" style="background: #0e3a47; color: white !important; font-weight: 700; font-size: 0.85rem; padding: 0.45rem 1.1rem; border-radius: 8px;">
                         إنشاء حساب باحث عن عمل
                     </a>
-                </div>
-
-                <!-- Footer Assurance Note -->
-                <div style="margin-top: 2rem; display: inline-flex; align-items: center; gap: 8px; color: #64748b; font-size: 0.88rem;">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
-                    خدمة مجانية بالكامل ومباشرة بدون أي رسوم تقديم أو وساطة
                 </div>
             </div>
         <% } %>
